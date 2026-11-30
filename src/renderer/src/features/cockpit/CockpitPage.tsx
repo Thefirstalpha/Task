@@ -13,6 +13,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { StartupLoader } from '../../components/StartupLoader'
 import { useT } from '../../i18n'
 import { useAiConfig } from '../../lib/ai'
 import { getApi } from '../../lib/api'
@@ -38,6 +39,10 @@ export default function CockpitPage() {
 
   const data = overview.data
   const briefing = briefingQuery.data
+
+  if (overview.isLoading && !data) {
+    return <StartupLoader label="Chargement de l’espace de travail…" />
+  }
 
   const refreshBriefing = async () => {
     setBriefingBusy(true)

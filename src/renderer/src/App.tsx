@@ -5,6 +5,7 @@ import { useHashLocation } from 'wouter/use-hash-location'
 import { AppShell } from './app/AppShell'
 import { SETTINGS_PATH } from './app/navigation'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { StartupLoader } from './components/StartupLoader'
 import { useResolvedTheme } from './lib/theme'
 import { queryClient } from './lib/workspace'
 
@@ -41,7 +42,7 @@ export function App() {
       <Router hook={useHashLocation}>
         <AppShell>
           <PageBoundary>
-            <Suspense fallback={null}>
+            <Suspense fallback={<StartupLoader />}>
               <Switch>
                 <Route path="/">
                   <CockpitPage />
