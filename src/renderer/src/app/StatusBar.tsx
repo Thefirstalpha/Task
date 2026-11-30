@@ -84,12 +84,12 @@ export function StatusBar() {
         {update?.status === 'available' ? (
           <button
             type="button"
-            onClick={() => void getApi().app.openExternal(update.assetUrl ?? update.releaseUrl)}
-            title={`Télécharger la version ${update.tag}`}
+            onClick={() => void getApi().app.downloadUpdate()}
+            title={`Télécharger et installer la version ${update.tag}`}
             className="inline-flex items-center gap-1 rounded bg-black/20 px-1.5 py-0.5 hover:bg-black/30"
           >
             <ArrowUpCircle size={12} aria-hidden />
-            <span>Mise à jour {update.tag}</span>
+            <span>Mettre à jour {update.tag}</span>
           </button>
         ) : null}
         <button

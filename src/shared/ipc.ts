@@ -24,6 +24,7 @@ export const IPC_CHANNELS = {
   settingsChanged: 'task:settings:changed',
   appGetInfo: 'task:app:get-info',
   appCheckForUpdates: 'task:app:check-for-updates',
+  appDownloadUpdate: 'task:app:download-update',
   appInstallUpdate: 'task:app:install-update',
   appUpdateStatusChanged: 'task:app:update-status-changed',
   appOpenExternal: 'task:app:open-external',
@@ -147,6 +148,7 @@ export interface TaskApi {
   readonly app: {
     getInfo(): Promise<AppInfo>
     checkForUpdates(input?: { force?: boolean }): Promise<UpdateCheckResult>
+    downloadUpdate(): Promise<boolean>
     installUpdate(): Promise<boolean>
     onUpdateStatus(listener: (status: UpdateCheckResult) => void): () => void
     openExternal(url: string): Promise<boolean>

@@ -18,7 +18,11 @@ import type { IngestionManager } from '../ingestion/ingestion-manager'
 import { clearLogs, getRecentLogs, logger } from '../logger'
 import { isAllowedExternalUrl } from '../security/url'
 import type { SettingsStore } from '../settings/settings-store'
-import { installDownloadedUpdate, triggerUpdateCheck } from '../updater/auto-updater'
+import {
+  installDownloadedUpdate,
+  startUpdateDownload,
+  triggerUpdateCheck,
+} from '../updater/auto-updater'
 import type { VaultManager } from '../vault/vault-manager'
 import { createHandleFactory, type TrustedSenderCheck } from './handle'
 import { createRateLimiter } from './rate-limit'
@@ -79,6 +83,8 @@ export function registerIpcHandlers({
   handle(IPC_CHANNELS.appCheckForUpdates, checkUpdatesSchema, (input) =>
     triggerUpdateCheck(input?.force ?? false),
   )
+
+  handle(IPC_CHANNELS.appDownloadUpdate, noInput, () => startUpdateDownload())
 
   handle(IPC_CHANNELS.appInstallUpdate, noInput, () => installDownloadedUpdate())
 

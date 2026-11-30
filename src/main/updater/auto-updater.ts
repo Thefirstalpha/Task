@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import { GITHUB_REPO } from '@shared/app-meta'
 import { IPC_CHANNELS, type UpdateCheckResult } from '@shared/ipc'
 import { logger } from '../logger'
 
@@ -8,6 +9,7 @@ let currentStatus: UpdateCheckResult = {
   currentVersion: app.getVersion(),
 }
 let initialized = false
+let userRequestedInstall = false
 
 function broadcastStatus(next: UpdateCheckResult): void {
   currentStatus = next
@@ -24,9 +26,9 @@ function normalizeTag(version: string): string {
 }
 
 /**
- * Initialise la mise à jour automatique (`electron-updater`) en mode packagé :
- * vérifie au démarrage, télécharge silencieusement en arrière-plan et installe
- * au redémarrage ou à la fermeture de l'application.
+ * Initialise la vérification des mises à jour (`electron-updater`) au démarrage :
+ * détecte une nouvelle version sans la télécharger automatiquement ; le téléchargement
+ * puis le remplacement de l'application ne démarrent qu'au clic de l'utilisateur.
  */
 export function initAutoUpdater(): void {
   if (initialized) return
@@ -37,7 +39,7 @@ export function initAutoUpdater(): void {
     return
   }
 
-  autoUpdater.autoDownload = true
+  autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.logger = {
     info: (msg) => logger.info(`[updater] ${String(msg)}`),
@@ -52,12 +54,15 @@ export function initAutoUpdater(): void {
 
   autoUpdater.on('update-available', (info) => {
     const latestVersion = info.version.replace(/^v/, '')
+    const tag = normalizeTag(info.version)
     broadcastStatus({
-      status: 'downloading',
+      status: 'available',
       currentVersion: app.getVersion(),
       latestVersion,
-      tag: normalizeTag(info.version),
-      percent: 0,
+      tag,
+      releaseUrl: `https://github.com/${GITHUB_REPO}/releases/tag/${encodeURIComponent(tag)}`,
+      assetUrl: null,
+      assetName: null,
     })
   })
 
@@ -77,6 +82,12 @@ export function initAutoUpdater(): void {
       latestVersion,
       tag: normalizeTag(info.version),
     })
+    if (userRequestedInstall) {
+      userRequestedInstall = false
+      setImmediate(() => {
+        autoUpdater.quitAndInstall(false, true)
+      })
+    }
   })
 
   autoUpdater.on('update-not-available', () => {
@@ -84,6 +95,7 @@ export function initAutoUpdater(): void {
   })
 
   autoUpdater.on('error', (error) => {
+    userRequestedInstall = false
     const message = error instanceof Error ? error.message : String(error)
     logger.warn(`[updater] Erreur auto-update : ${message}`)
     broadcastStatus({ status: 'error', message })
@@ -101,7 +113,11 @@ export async function triggerUpdateCheck(force = false): Promise<UpdateCheckResu
   if (!app.isPackaged) {
     return { status: 'dev', currentVersion: app.getVersion() }
   }
-  if (currentStatus.status === 'downloaded' || currentStatus.status === 'downloading') {
+  if (
+    currentStatus.status === 'available' ||
+    currentStatus.status === 'downloaded' ||
+    currentStatus.status === 'downloading'
+  ) {
     return currentStatus
   }
   try {
@@ -112,6 +128,31 @@ export async function triggerUpdateCheck(force = false): Promise<UpdateCheckResu
     broadcastStatus({ status: 'error', message })
   }
   return currentStatus
+}
+
+export function startUpdateDownload(): boolean {
+  if (!app.isPackaged) return false
+  if (currentStatus.status === 'downloaded') {
+    autoUpdater.quitAndInstall(false, true)
+    return true
+  }
+  if (currentStatus.status !== 'available') return false
+
+  userRequestedInstall = true
+  broadcastStatus({
+    status: 'downloading',
+    currentVersion: currentStatus.currentVersion,
+    latestVersion: currentStatus.latestVersion,
+    tag: currentStatus.tag,
+    percent: 0,
+  })
+  void autoUpdater.downloadUpdate().catch((error: unknown) => {
+    userRequestedInstall = false
+    const message = error instanceof Error ? error.message : String(error)
+    logger.warn(`[updater] Échec du téléchargement : ${message}`)
+    broadcastStatus({ status: 'error', message })
+  })
+  return true
 }
 
 export function installDownloadedUpdate(): boolean {

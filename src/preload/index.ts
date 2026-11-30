@@ -43,6 +43,7 @@ const appApi: TaskApi['app'] = Object.freeze({
   getInfo: () => ipcRenderer.invoke(IPC_CHANNELS.appGetInfo) as Promise<AppInfo>,
   checkForUpdates: (input) =>
     ipcRenderer.invoke(IPC_CHANNELS.appCheckForUpdates, input) as Promise<UpdateCheckResult>,
+  downloadUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.appDownloadUpdate) as Promise<boolean>,
   installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.appInstallUpdate) as Promise<boolean>,
   onUpdateStatus: (listener) => {
     const handler = (_event: IpcRendererEvent, status: UpdateCheckResult): void => listener(status)
