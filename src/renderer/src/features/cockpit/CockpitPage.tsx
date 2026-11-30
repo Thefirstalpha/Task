@@ -13,6 +13,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { MarkdownView } from '../../components/MarkdownView'
 import { StartupLoader } from '../../components/StartupLoader'
 import { useT } from '../../i18n'
 import { useAiConfig } from '../../lib/ai'
@@ -196,32 +197,7 @@ export default function CockpitPage() {
           </p>
         ) : null}
         {briefing ? (
-          <div className="grid gap-1.5 text-sm leading-relaxed text-fg-2">
-            {briefing.summaryMarkdown.split(/\r?\n/).map((line, idx) => {
-              if (line.startsWith('### ')) {
-                return (
-                  <h3
-                    key={idx}
-                    className="mt-2 text-xs font-semibold uppercase tracking-wide text-pink first:mt-0"
-                  >
-                    {line.slice(4)}
-                  </h3>
-                )
-              }
-              if (line.startsWith('- ')) {
-                return (
-                  <p key={idx} className="pl-3 text-xs text-fg">
-                    • {line.slice(2)}
-                  </p>
-                )
-              }
-              return line.trim() ? (
-                <p key={idx} className="text-xs text-fg-2">
-                  {line}
-                </p>
-              ) : null
-            })}
-          </div>
+          <MarkdownView content={briefing.summaryMarkdown} headingVariant="accent" />
         ) : (
           <p className="flex items-center gap-2 text-xs text-muted">
             <Sparkles size={15} aria-hidden className="shrink-0 text-violet" />
