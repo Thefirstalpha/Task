@@ -24,6 +24,8 @@ export const IPC_CHANNELS = {
   settingsChanged: 'task:settings:changed',
   appGetInfo: 'task:app:get-info',
   appCheckForUpdates: 'task:app:check-for-updates',
+  appInstallUpdate: 'task:app:install-update',
+  appUpdateStatusChanged: 'task:app:update-status-changed',
   appOpenExternal: 'task:app:open-external',
   appReportError: 'task:app:report-error',
   appGetLogs: 'task:app:get-logs',
@@ -90,6 +92,7 @@ export interface AppInfo {
 
 export type UpdateCheckResult =
   | { status: 'dev'; currentVersion: string }
+  | { status: 'checking'; currentVersion: string }
   | { status: 'up-to-date'; currentVersion: string }
   | {
       status: 'available'
@@ -99,6 +102,19 @@ export type UpdateCheckResult =
       releaseUrl: string
       assetUrl: string | null
       assetName: string | null
+    }
+  | {
+      status: 'downloading'
+      currentVersion: string
+      latestVersion: string
+      tag: string
+      percent: number
+    }
+  | {
+      status: 'downloaded'
+      currentVersion: string
+      latestVersion: string
+      tag: string
     }
   | { status: 'error'; message: string }
 
@@ -131,6 +147,8 @@ export interface TaskApi {
   readonly app: {
     getInfo(): Promise<AppInfo>
     checkForUpdates(input?: { force?: boolean }): Promise<UpdateCheckResult>
+    installUpdate(): Promise<boolean>
+    onUpdateStatus(listener: (status: UpdateCheckResult) => void): () => void
     openExternal(url: string): Promise<boolean>
     reportError(report: RendererErrorReport): Promise<void>
     getLogs(): Promise<LogEntry[]>

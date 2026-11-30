@@ -18,7 +18,7 @@ import type { IngestionManager } from '../ingestion/ingestion-manager'
 import { clearLogs, getRecentLogs, logger } from '../logger'
 import { isAllowedExternalUrl } from '../security/url'
 import type { SettingsStore } from '../settings/settings-store'
-import { checkForUpdates } from '../updater/update-checker'
+import { installDownloadedUpdate, triggerUpdateCheck } from '../updater/auto-updater'
 import type { VaultManager } from '../vault/vault-manager'
 import { createHandleFactory, type TrustedSenderCheck } from './handle'
 import { createRateLimiter } from './rate-limit'
@@ -77,12 +77,10 @@ export function registerIpcHandlers({
   }))
 
   handle(IPC_CHANNELS.appCheckForUpdates, checkUpdatesSchema, (input) =>
-    checkForUpdates({
-      currentVersion: app.getVersion(),
-      packaged: app.isPackaged,
-      force: input?.force,
-    }),
+    triggerUpdateCheck(input?.force ?? false),
   )
+
+  handle(IPC_CHANNELS.appInstallUpdate, noInput, () => installDownloadedUpdate())
 
   handle(IPC_CHANNELS.appOpenExternal, z.string().max(2048), async (url) => {
     if (!isAllowedExternalUrl(url, EXTERNAL_LINK_HOSTS)) return false

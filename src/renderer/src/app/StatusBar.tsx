@@ -42,8 +42,12 @@ export function StatusBar() {
         if (active) setUpdate(result)
       })
       .catch(() => undefined)
+    const unsubscribe = api.app.onUpdateStatus((status) => {
+      if (active) setUpdate(status)
+    })
     return () => {
       active = false
+      unsubscribe()
     }
   }, [])
 
@@ -58,6 +62,25 @@ export function StatusBar() {
           <ShieldCheck size={13} aria-hidden />
           {securityLabel}
         </span>
+        {update?.status === 'downloading' ? (
+          <span className="inline-flex items-center gap-1 rounded bg-black/15 px-1.5 py-0.5">
+            <ArrowUpCircle size={12} aria-hidden />
+            <span>
+              Téléchargement {update.tag} ({update.percent} %)
+            </span>
+          </span>
+        ) : null}
+        {update?.status === 'downloaded' ? (
+          <button
+            type="button"
+            onClick={() => void getApi().app.installUpdate()}
+            title={`Redémarrer et installer la version ${update.tag}`}
+            className="inline-flex items-center gap-1 rounded bg-black/25 px-1.5 py-0.5 hover:bg-black/35"
+          >
+            <ArrowUpCircle size={12} aria-hidden />
+            <span>Redémarrer pour {update.tag}</span>
+          </button>
+        ) : null}
         {update?.status === 'available' ? (
           <button
             type="button"

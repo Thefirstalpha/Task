@@ -17,6 +17,7 @@ import { hardenSession, hardenWebContents } from './security/hardening'
 import { matchesOrigin, type OriginMatcher } from './security/url'
 import { SettingsStore } from './settings/settings-store'
 import { applyThemePreference, resolvedTheme, syncWindowChrome } from './theme'
+import { initAutoUpdater } from './updater/auto-updater'
 import { electronSecureStorage } from './vault/secure-storage'
 import { VaultManager } from './vault/vault-manager'
 import { createMainWindow } from './window'
@@ -160,6 +161,7 @@ async function start(): Promise<void> {
   }
 
   await openMainWindow()
+  initAutoUpdater()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length > 0) return
     openMainWindow().catch((error: unknown) => {

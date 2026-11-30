@@ -39,6 +39,8 @@ export function createFakeTaskApi(overrides: Partial<TaskApi> = {}): {
           packaged: false,
         }),
       checkForUpdates: async () => Promise.resolve({ status: 'dev', currentVersion: '0.1.0' }),
+      installUpdate: async () => Promise.resolve(false),
+      onUpdateStatus: () => () => undefined,
       openExternal: async () => Promise.resolve(false),
       reportError: async () => Promise.resolve(),
       getLogs: async () => Promise.resolve([]),

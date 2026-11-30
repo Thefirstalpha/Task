@@ -43,6 +43,14 @@ const appApi: TaskApi['app'] = Object.freeze({
   getInfo: () => ipcRenderer.invoke(IPC_CHANNELS.appGetInfo) as Promise<AppInfo>,
   checkForUpdates: (input) =>
     ipcRenderer.invoke(IPC_CHANNELS.appCheckForUpdates, input) as Promise<UpdateCheckResult>,
+  installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.appInstallUpdate) as Promise<boolean>,
+  onUpdateStatus: (listener) => {
+    const handler = (_event: IpcRendererEvent, status: UpdateCheckResult): void => listener(status)
+    ipcRenderer.on(IPC_CHANNELS.appUpdateStatusChanged, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.appUpdateStatusChanged, handler)
+    }
+  },
   openExternal: (url) => ipcRenderer.invoke(IPC_CHANNELS.appOpenExternal, url) as Promise<boolean>,
   reportError: (report) => ipcRenderer.invoke(IPC_CHANNELS.appReportError, report) as Promise<void>,
   getLogs: () => ipcRenderer.invoke(IPC_CHANNELS.appGetLogs) as Promise<LogEntry[]>,
