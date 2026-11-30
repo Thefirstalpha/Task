@@ -1,6 +1,6 @@
-import { ScrollText, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowUpCircle, ScrollText, ShieldCheck, Sparkles } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
-import type { VaultStatus } from '@shared/ipc'
+import type { AppInfo, UpdateCheckResult, VaultStatus } from '@shared/ipc'
 import { useT } from '../i18n'
 import { getApi } from '../lib/api'
 import { useAiConfig } from '../lib/ai'
@@ -11,6 +11,8 @@ const LogViewerDialog = lazy(() => import('./LogViewerDialog'))
 export function StatusBar() {
   const t = useT()
   const [vault, setVault] = useState<VaultStatus | null>(null)
+  const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
+  const [update, setUpdate] = useState<UpdateCheckResult | null>(null)
   const [logsOpen, setLogsOpen] = useState(false)
   const aiConfig = useAiConfig()
   const aiLabel = aiConfig?.ready
@@ -21,10 +23,23 @@ export function StatusBar() {
 
   useEffect(() => {
     let active = true
-    getApi()
-      .vault.getStatus()
+    const api = getApi()
+    api.vault
+      .getStatus()
       .then((status) => {
         if (active) setVault(status)
+      })
+      .catch(() => undefined)
+    api.app
+      .getInfo()
+      .then((info) => {
+        if (active) setAppInfo(info)
+      })
+      .catch(() => undefined)
+    api.app
+      .checkForUpdates()
+      .then((result) => {
+        if (active) setUpdate(result)
       })
       .catch(() => undefined)
     return () => {
@@ -34,6 +49,7 @@ export function StatusBar() {
 
   const securityLabel =
     vault?.state === 'ready' && vault.encrypted ? t.app.encryptedSession : t.app.localData
+  const versionLabel = appInfo?.packaged ? `v${appInfo.version}` : t.app.devVersion
 
   return (
     <>
@@ -42,6 +58,17 @@ export function StatusBar() {
           <ShieldCheck size={13} aria-hidden />
           {securityLabel}
         </span>
+        {update?.status === 'available' ? (
+          <button
+            type="button"
+            onClick={() => void getApi().app.openExternal(update.assetUrl ?? update.releaseUrl)}
+            title={`Télécharger la version ${update.tag}`}
+            className="inline-flex items-center gap-1 rounded bg-black/20 px-1.5 py-0.5 hover:bg-black/30"
+          >
+            <ArrowUpCircle size={12} aria-hidden />
+            <span>Mise à jour {update.tag}</span>
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={() => setLogsOpen(true)}
@@ -54,7 +81,7 @@ export function StatusBar() {
           <Sparkles size={12} aria-hidden />
           <span>{aiLabel}</span>
           <span aria-hidden>·</span>
-          {t.app.ready}
+          <span>{versionLabel}</span>
         </span>
       </footer>
       <Suspense fallback={null}>

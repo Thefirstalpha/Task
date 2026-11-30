@@ -58,6 +58,9 @@ jobs:
     name: Incrément SemVer & GitHub Release
     needs: verify
     runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.release.outputs.released }}
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - name: Récupérer le dépôt avec l'historique complet
         uses: actions/checkout@v4
@@ -90,3 +93,44 @@ jobs:
           gh release create "${{ steps.release.outputs.tag }}" \
             --title "${{ steps.release.outputs.tag }}" \
             --notes-file "${{ steps.release.outputs.notes_file }}"
+
+  build-windows:
+    name: Build & upload .exe Windows
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Configurer Git pour préserver les fins de ligne LF
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - name: Récupérer le tag de la release
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - name: Installer Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Mettre à jour npm (>= 12.2 pour .npmrc)
+        shell: pwsh
+        run: npm install -g "npm@^12.2.0"
+
+      - name: Installer les dépendances
+        shell: pwsh
+        run: npm ci
+
+      - name: Générer les installateurs Windows (.exe)
+        shell: pwsh
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: npm run dist:win
+
+      - name: Attacher les .exe à la GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ needs.release.outputs.tag }}" release/*.exe --clobber

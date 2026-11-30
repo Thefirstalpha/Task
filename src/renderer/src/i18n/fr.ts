@@ -3,7 +3,7 @@ export const fr = {
     name: 'Task',
     localData: 'Données locales Windows',
     encryptedSession: 'Base SQLCipher · Session Windows',
-    ready: 'M1 à M6 opérationnels',
+    devVersion: 'dev',
   },
   ai: {
     transmitted:

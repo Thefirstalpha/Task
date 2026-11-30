@@ -18,6 +18,7 @@ import {
   type ExportOutcome,
   type LogEntry,
   type TaskApi,
+  type UpdateCheckResult,
   type VaultStatus,
 } from '@shared/ipc'
 import type { Settings } from '@shared/settings'
@@ -40,6 +41,8 @@ const settingsApi: TaskApi['settings'] = Object.freeze({
 
 const appApi: TaskApi['app'] = Object.freeze({
   getInfo: () => ipcRenderer.invoke(IPC_CHANNELS.appGetInfo) as Promise<AppInfo>,
+  checkForUpdates: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.appCheckForUpdates, input) as Promise<UpdateCheckResult>,
   openExternal: (url) => ipcRenderer.invoke(IPC_CHANNELS.appOpenExternal, url) as Promise<boolean>,
   reportError: (report) => ipcRenderer.invoke(IPC_CHANNELS.appReportError, report) as Promise<void>,
   getLogs: () => ipcRenderer.invoke(IPC_CHANNELS.appGetLogs) as Promise<LogEntry[]>,

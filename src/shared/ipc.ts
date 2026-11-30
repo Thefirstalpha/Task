@@ -23,6 +23,7 @@ export const IPC_CHANNELS = {
   settingsUpdate: 'task:settings:update',
   settingsChanged: 'task:settings:changed',
   appGetInfo: 'task:app:get-info',
+  appCheckForUpdates: 'task:app:check-for-updates',
   appOpenExternal: 'task:app:open-external',
   appReportError: 'task:app:report-error',
   appGetLogs: 'task:app:get-logs',
@@ -87,6 +88,20 @@ export interface AppInfo {
   packaged: boolean
 }
 
+export type UpdateCheckResult =
+  | { status: 'dev'; currentVersion: string }
+  | { status: 'up-to-date'; currentVersion: string }
+  | {
+      status: 'available'
+      currentVersion: string
+      latestVersion: string
+      tag: string
+      releaseUrl: string
+      assetUrl: string | null
+      assetName: string | null
+    }
+  | { status: 'error'; message: string }
+
 export type EncryptionBackend = 'dpapi' | 'keychain' | 'fallback'
 
 export interface VaultStatus {
@@ -115,6 +130,7 @@ export interface TaskApi {
   }
   readonly app: {
     getInfo(): Promise<AppInfo>
+    checkForUpdates(input?: { force?: boolean }): Promise<UpdateCheckResult>
     openExternal(url: string): Promise<boolean>
     reportError(report: RendererErrorReport): Promise<void>
     getLogs(): Promise<LogEntry[]>
