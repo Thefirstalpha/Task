@@ -25,11 +25,12 @@
 Prérequis : **Node.js ≥ 24.12** et **npm ≥ 12.2** (politique de sécurité `.npmrc`).
 
 ```bash
-npm install      # installe les dépendances (scripts tiers bloqués, binaire Electron installé explicitement)
-npm run dev      # lance l'application avec rechargement à chaud
-npm run check    # types + lint + format + tests unitaires
-npm run test:e2e # build de production + tests de bout en bout (Playwright)
-npm run size     # vérifie les budgets de poids du bundle renderer
+npm install          # installe les dépendances (scripts tiers bloqués, binaire Electron installé explicitement)
+npm run hooks:install # active le hook Git pre-commit (lance `npm run check` avant chaque commit)
+npm run dev          # lance l'application avec rechargement à chaud
+npm run check        # types + lint + format + tests unitaires
+npm run test:e2e     # build de production + tests de bout en bout (Playwright)
+npm run size         # vérifie les budgets de poids du bundle renderer
 ```
 
 ## Documentation

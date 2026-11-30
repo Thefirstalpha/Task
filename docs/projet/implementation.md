@@ -66,6 +66,7 @@ Le build `electron-vite` produit cinq points d'entrée distincts :
 ## 4. Qualité, tests et automatisation
 
 - **Vérification complète (`npm run check`)** : vérification TypeScript (`node`, `web`, `tests`), ESLint, Prettier et Vitest (31 fichiers de test, 77 tests unitaires/composants).
+- **Hook Git `pre-commit`** : [`.githooks/pre-commit`](../../.githooks/pre-commit) exécute `npm run check` localement avant chaque commit (activable via `npm run hooks:install`).
 - **Tests E2E** : Playwright (`tests/e2e/app.spec.ts`) sur le build de production (`npm run test:e2e`).
 - **Budgets de bundle** : contrôle automatisé via `npm run size` (`scripts/check-bundle-size.mjs`).
 - **CI / Auto-release** : workflow GitHub Actions (`.github/workflows/release.yml`) + `scripts/auto-release.mjs` incrémentant automatiquement la version SemVer (`fix` → patch, `feat` → minor, `BREAKING CHANGE` / `!:` → major), créant le tag et publiant la GitHub Release.

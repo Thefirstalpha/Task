@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+set -eu
+
+echo "▶ Vérification pre-commit (types, lint, format, tests)..."
+npm run check
