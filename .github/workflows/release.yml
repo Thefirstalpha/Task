@@ -26,6 +26,10 @@ jobs:
     if: "!startsWith(github.event.head_commit.message, 'chore(release):')"
     runs-on: windows-latest
     steps:
+      - name: Configurer Git pour préserver les fins de ligne LF
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
 
