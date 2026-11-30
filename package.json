@@ -1,7 +1,7 @@
 {
   "name": "task",
   "productName": "Task",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Poste de commandement personnel sous Windows : projets, notes de réunion, tâches transverses, planification et ingestion IA d'e-mails Outlook.",
   "main": "./out/main/index.js",
