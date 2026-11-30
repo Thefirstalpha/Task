@@ -1,21 +1,19 @@
 # Instructions pour les agents IA (Gemini ou autre)
 
-Ce fichier s'adresse à toute IA qui intervient sur ce dépôt. Il complète, sans les répéter, les documents de référence : [docs/README.md](docs/README.md) (index), [docs/planning/README.md](docs/planning/README.md) (feuille de route), [docs/planning/questions-ouvertes.md](docs/planning/questions-ouvertes.md) et [docs/architecture/decisions.md](docs/architecture/decisions.md). Lis-les avant toute tâche non triviale.
+Ce fichier s'adresse à toute IA qui intervient sur ce dépôt. Il complète, sans les répéter, les documents de référence : [docs/README.md](docs/README.md) (index), [docs/projet/implementation.md](docs/projet/implementation.md) (implémentation finale) et [docs/architecture/decisions.md](docs/architecture/decisions.md). Lis-les avant toute tâche non triviale.
 
 ## Règle n°1 — garder la documentation synchronisée avec le code
 
 La documentation de `docs/` est la référence vivante du projet, pas un rapport après coup. Après **chaque** lot de travail qui modifie l'application ou son cadrage :
 
-1. **Mets à jour le jalon concerné** (`docs/planning/M*.md`) — une tâche ne se coche que pour du code écrit, testé et documenté.
+1. **Mets à jour la synthèse d'implémentation** ([docs/projet/implementation.md](docs/projet/implementation.md)) si l'architecture ou les modules livrés évoluent.
 2. **Mets à jour le statut** dans [docs/projet/fonctionnalites.md](docs/projet/fonctionnalites.md) (✅ fait · 🟡 partiel · ⬜ à faire · 💭 à l'étude).
 3. **Répercute tout changement d'entités ou de règles** dans [docs/architecture/modele-de-donnees.md](docs/architecture/modele-de-donnees.md).
 4. **Consigne toute décision structurante** dans [docs/architecture/decisions.md](docs/architecture/decisions.md) sous un nouvel ADR ; une décision existante ne se réécrit pas silencieusement, une nouvelle ADR la remplace.
-5. **Retire les questions tranchées** de [docs/planning/questions-ouvertes.md](docs/planning/questions-ouvertes.md) en renvoyant vers l'ADR correspondante.
 
 ## Ne pas anticiper au-delà de ce qui est demandé
 
-- Ne lance pas un jalon ou un lot fonctionnel non demandé, même s'il semble logique.
-- Si une tâche touche une question encore ouverte (`docs/planning/questions-ouvertes.md`), signale-le et demande validation plutôt que de trancher silencieusement dans le code.
+- Ne lance pas un lot fonctionnel non demandé, même s'il semble logique.
 - N'ajoute pas de dépendance ni d'abstraction « au cas où » : chaque ajout doit répondre à un besoin validé.
 
 ## Principes techniques et d'intégration

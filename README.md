@@ -1,6 +1,6 @@
 # Task
 
-> **Statut : jalons [M0](docs/planning/M0-fondations.md), [M1](docs/planning/M1-base-projets.md), [M2](docs/planning/M2-notes-historique.md), [M3](docs/planning/M3-planification.md), [M4](docs/planning/M4-ingestion.md), [M5](docs/planning/M5-ia.md) et [M6](docs/planning/M6-assistant-fts.md) livrés.**
+> **Statut : v1 implémentée et fonctionnelle.**
 
 **Poste de commandement personnel pour vos projets, notes de réunion, tâches transverses et e-mails.** Application de bureau privée sous Windows (Electron + React), locale et chiffrée par session Windows, conçue pour réunir au même endroit ce qui est dispersé entre Outlook, Microsoft Teams, OneNote, Planner et les échanges oraux.
 
@@ -35,7 +35,6 @@ npm run size     # vérifie les budgets de poids du bundle renderer
 ## Documentation
 
 - [Index de la documentation](docs/README.md)
-- [Vision du projet](docs/projet/vision.md) · [Catalogue des fonctionnalités](docs/projet/fonctionnalites.md)
-- [Feuille de route](docs/planning/README.md) · [M0 — Fondations](docs/planning/M0-fondations.md) · [Questions ouvertes](docs/planning/questions-ouvertes.md)
+- [Vision du projet](docs/projet/vision.md) · [Catalogue des fonctionnalités](docs/projet/fonctionnalites.md) · [Implémentation finale](docs/projet/implementation.md)
 - [Architecture — vue d'ensemble](docs/architecture/vue-ensemble.md) · [Sécurité](docs/architecture/securite.md) · [Modèle de données](docs/architecture/modele-de-donnees.md) · [Ingestion & IA](docs/architecture/ingestion-ia.md) · [Décisions (ADR)](docs/architecture/decisions.md)
 - [Système de design « Vice Sunset »](docs/design/systeme-de-design.md)

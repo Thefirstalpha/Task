@@ -1,6 +1,6 @@
 # Sécurité
 
-**Task** manipule des données professionnelles potentiellement confidentielles : e-mails Outlook internes, fils Teams, comptes-rendus de réunions orales, documents et captures d'écran, ainsi que des secrets d'authentification IA (tokens ou `apiKeyHelper`). La sécurité est intégrée dès le socle [M0](../planning/M0-fondations.md).
+**Task** manipule des données professionnelles potentiellement confidentielles : e-mails Outlook internes, fils Teams, comptes-rendus de réunions orales, documents et captures d'écran, ainsi que des secrets d'authentification IA (tokens ou `apiKeyHelper`). La sécurité est intégrée dès le socle initial.
 
 ## Actifs à protéger
 

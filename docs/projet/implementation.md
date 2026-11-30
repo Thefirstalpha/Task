@@ -1,0 +1,71 @@
+# Implémentation finale de Task
+
+Ce document décrit l'architecture et les fonctionnalités effectivement livrées dans la version actuelle de **Task** (application de bureau Windows sous Electron + React + TypeScript strict).
+
+---
+
+## 1. Architecture multi-processus
+
+Le build `electron-vite` produit cinq points d'entrée distincts :
+
+| Processus / point d'entrée | Rôle                                                                                           | Emplacement principal |
+| -------------------------- | ---------------------------------------------------------------------------------------------- | --------------------- |
+| `main`                     | Fenêtre, cycle de vie Electron, protocole `app://`, IPC validés (`zod`), coffre-fort, appel IA | `src/main/`           |
+| `preload`                  | Pont minimal typé (`window.task`) exposé au renderer isolé                                     | `src/preload/`        |
+| `renderer`                 | Interface React 19 + Tailwind CSS 4 + Zustand + TanStack Query, thème « Vice Sunset »          | `src/renderer/src/`   |
+| `data-service`             | Processus dédié à SQLite / SQLCipher (`better-sqlite3-multiple-ciphers`), migrations et FTS5   | `src/data/`           |
+| `ingestion-parser`         | Processus isolé pour l'extraction `.msg`, `.eml`, `.docx`, `.pdf`, HTML assaini et images      | `src/ingestion/`      |
+
+---
+
+## 2. Sécurité & stockage local
+
+- **Isolation Electron** : `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, protocole privé `app://`, CSP stricte (`src/main/security/csp.ts`), durcissement des URL et chemins (`src/main/security/url.ts`, `paths.ts`).
+- **Base de données chiffrée** : SQLite chiffré par SQLCipher (`better-sqlite3-multiple-ciphers`), clé générée et chiffrée par la session Windows via `safeStorage` / DPAPI (`src/main/vault/vault-manager.ts`, `secure-storage.ts`).
+- **Recherche plein texte** : index FTS5 côté `data-service` (`src/data/workspace/search.ts`) accessible depuis la palette de commandes (`Ctrl+K`).
+- **Journaux expurgés** : masquage des tokens et clés API dans les logs (`src/main/logger/redact.ts`).
+- **Chaîne d'approvisionnement** : politique `.npmrc` stricte (`min-release-age=7`, `strict-allow-scripts=true`, `allow-git=none`, `allow-remote=none`, `engine-strict=true`).
+
+---
+
+## 3. Modules fonctionnels livrés
+
+### Cockpit & briefing quotidien
+
+- Vue d'accueil (`src/renderer/src/features/cockpit/CockpitPage.tsx`) regroupant les tâches du jour, les échéances, les alertes et le **briefing quotidien généré par l'IA**.
+
+### Projets, documentation & historique unifié
+
+- CRUD des projets avec statut, couleur, alias/mots-clés pour l'aide au classement (`src/renderer/src/features/projects/`).
+- **Documentation structurée par projet** façon OneNote : sommaire hiérarchique, éditeur Riche ↔ Markdown et propositions IA validables (`ProjectDocsView.tsx`, `src/data/workspace/docs.ts`, `src/main/ai/docs.ts`).
+- **Historique chronologique unifié** par projet : événements datés, notes de réunion et tâches terminées, avec remontée vers la source d'origine.
+
+### Notes & éditeur Riche ↔ Markdown
+
+- Prise de notes fluide avec bascule instantanée entre édition visuelle riche et Markdown brut (`src/renderer/src/components/RichMarkdownEditor.tsx`, `src/renderer/src/features/notes/NotesPage.tsx`).
+- Horodatage métier (`occurred_at`), participants et conversion en tâches.
+
+### Planification (Kanban & vue liste globale) & axes transverses
+
+- Tableau **Kanban** triable par priorité, date d'échéance, importance et projet + **vue liste globale** et sous-tâches (`src/renderer/src/features/planning/PlanningPage.tsx`, `TaskDialog.tsx`).
+- **Axes transverses** (`src/renderer/src/features/transverse/TransversePage.tsx`) et tâches/notes autonomes sans projet.
+
+### Ingestion universelle & boîte de réception
+
+- Glisser-déposer global et collage universel (`Ctrl+V`) : e-mails Outlook (`.msg`, `.eml`), texte brut/riche, HTML assaini, `.docx`, `.txt`, `.md`, `.pdf`, images avec conservation locale des pièces jointes (`src/main/ingestion/`, `src/ingestion/`).
+- Déduplication des sources déjà ingérées et classement manuel complet à tout moment (`src/renderer/src/features/inbox/`).
+
+### Moteur IA & bulle conversationnelle
+
+- Configuration fournisseur dans les paramètres (`src/renderer/src/features/settings/AiSettingsCard.tsx`) : authentification par **token / clé API** ou via **`apiKeyHelper`** PowerShell (`src/main/ai/api-key-helper.ts`).
+- Analyse IA avec **file de validation humaine obligatoire** (`AiReviewCard.tsx`) : découpage multi-sujets (split), détection des actions attendues, proposition de projet ou d'axe transverse, rapprochement des e-mails de réponse.
+- **Bulle / chat IA** (`src/main/ai/assistant.ts`, `src/data/workspace/assistant.ts`) permettant de piloter l'application en langage naturel avec aperçu et confirmation des actions avant écriture.
+
+---
+
+## 4. Qualité, tests et automatisation
+
+- **Vérification complète (`npm run check`)** : vérification TypeScript (`node`, `web`, `tests`), ESLint, Prettier et Vitest (31 fichiers de test, 77 tests unitaires/composants).
+- **Tests E2E** : Playwright (`tests/e2e/app.spec.ts`) sur le build de production (`npm run test:e2e`).
+- **Budgets de bundle** : contrôle automatisé via `npm run size` (`scripts/check-bundle-size.mjs`).
+- **CI / Auto-release** : workflow GitHub Actions (`.github/workflows/release.yml`) + `scripts/auto-release.mjs` incrémentant automatiquement la version SemVer (`fix` → patch, `feat` → minor, `BREAKING CHANGE` / `!:` → major), créant le tag et publiant la GitHub Release.
