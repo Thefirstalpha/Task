@@ -5,6 +5,7 @@ import { IPC_CHANNELS } from '@shared/ipc'
 import { AiConfigStore } from './ai/config-store'
 import { AiService } from './ai/service'
 import { DataServiceClient } from './data/data-service'
+import { seedDemoWorkspace } from './dev/seed-demo'
 import { IngestionManager } from './ingestion/ingestion-manager'
 import { IngestionParserHost } from './ingestion/parser-host'
 import { registerIpcHandlers } from './ipc/register'
@@ -111,6 +112,12 @@ async function start(): Promise<void> {
     logger.info(`Coffre : ${vaultStatus.state} (${vaultStatus.backend}).`)
   } catch (error) {
     logger.error('Initialisation du coffre impossible', error)
+  }
+
+  if (!app.isPackaged && process.argv.includes('--seed-demo')) {
+    await seedDemoWorkspace(vault)
+    app.quit()
+    return
   }
 
   const ingestion = new IngestionManager({

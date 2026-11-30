@@ -188,19 +188,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* — Animation de chargement au démarrage — */
-  @keyframes tk-pulse-glow {
-    0%,
-    100% {
-      transform: scale(1);
-      filter: drop-shadow(0 0 8px var(--tk-glow));
-    }
-    50% {
-      transform: scale(1.04);
-      filter: drop-shadow(0 0 18px var(--tk-glow));
-    }
-  }
-  @keyframes tk-loading-bar {
+  @keyframes tk-bar {
     0% {
       transform: translateX(-100%);
     }
@@ -209,7 +197,13 @@
     }
   }
   .tk-loader-logo {
-    animation: tk-pulse-glow 1.8s ease-in-out infinite;
+    animation: tk-pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes tk-pulse {
+    50% {
+      transform: scale(1.04);
+      opacity: 0.85;
+    }
   }
   .tk-loader-bar {
     position: relative;
@@ -221,8 +215,7 @@
     position: absolute;
     inset: 0 auto 0 0;
     width: 40%;
-    border-radius: 999px;
     background: var(--tk-gradient-sunset);
-    animation: tk-loading-bar 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    animation: tk-bar 1.2s ease-in-out infinite;
   }
 }

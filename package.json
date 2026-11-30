@@ -26,6 +26,7 @@
     "test:e2e": "npm run build && playwright test",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
     "hooks:install": "git config core.hooksPath .githooks",
+    "seed:demo": "npm run build && node -e \"delete process.env.ELECTRON_RUN_AS_NODE; require('node:child_process').execSync('npx electron . --seed-demo', {stdio:'inherit'})\"",
     "icons": "node scripts/generate-icons.mjs"
   },
   "devEngines": {
