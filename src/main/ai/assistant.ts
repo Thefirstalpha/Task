@@ -14,7 +14,7 @@ export interface ActiveProjectChatDetail {
   name: string
   code: string | null
   description: string
-  docs: Array<{ title: string; bodyMarkdown: string }>
+  docs: Array<{ id?: string; parentId?: string | null; title: string; bodyMarkdown: string }>
   recentEvents: Array<{ occurredAt: string; eventType: string; title: string; content: string }>
   notes: Array<{ title: string; bodyMarkdown: string }>
   tasks?: Array<{
@@ -37,11 +37,13 @@ Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour ni bloc Markd
     {"kind": "add_project_event", "project_id": "<id projet>", "event_type": "email|teams|meeting|decision|milestone|update", "occurred_at": "AAAA-MM-JJ", "title": "...", "content": "..."},
     {"kind": "complete_task", "task_id": "<id tâche ouverte>"},
     {"kind": "create_task", "project_id": "<id projet ou null>", "title": "...", "description": "...", "priority": "low|medium|high|urgent", "due_date": "AAAA-MM-JJ ou null"},
-    {"kind": "create_note", "project_id": "<id projet ou null>", "title": "...", "body_markdown": "..."}
+    {"kind": "create_note", "project_id": "<id projet ou null>", "title": "...", "body_markdown": "..."},
+    {"kind": "create_doc_page", "project_id": "<id projet>", "parent_id": "<id page parente ou null>", "title": "...", "body_markdown": "..."},
+    {"kind": "update_doc_page", "page_id": "<id page documentation existante>", "title": "...", "body_markdown": "..."}
   ]
 }
 Règles strictes :
-- N'utilise QUE les project_id et task_id présents dans <contexte>.
+- N'utilise QUE les project_id, task_id et page_id présents dans <contexte>, <projet_actif_detail> ou <documentations_projets>.
 - Si <contexte_page> indique un projet actif (projet_actif_id), appuie-toi sur <projet_actif_detail> (description, documentation, notes, événements) pour répondre avec précision, et rattache par défaut les actions créées à ce projet actif (sauf mention contraire).
 - Si l'utilisateur pose une question ouverte, demande ton avis ou veut discuter/brainstormer (ex. choix d'outils, architecture, priorisation), réponds de manière structurée et utile dans "summary" avec "operations": [].
 - Si la demande d'action est ambiguë ou manque de détails importants, laisse "operations": [] et pose 1 à 3 questions ciblées dans "summary".
@@ -54,8 +56,9 @@ export function buildChatActionPrompt(
   history?: AiChatMessage[],
   activeProjectDetail?: ActiveProjectChatDetail | null,
   globalDocsSummary?: Array<{
+    projectId?: string
     projectName: string
-    pages: Array<{ title: string; bodyMarkdown: string }>
+    pages: Array<{ id?: string; parentId?: string | null; title: string; bodyMarkdown: string }>
   }>,
 ): { system: string; user: string } {
   const activeProject = pageContext?.projectId
@@ -104,6 +107,8 @@ export function buildChatActionPrompt(
           description: t.description.slice(0, 400),
         })),
         documentation: activeProjectDetail.docs.slice(0, 30).map((d) => ({
+          id: d.id ?? null,
+          parent_id: d.parentId ?? null,
           titre: d.title,
           contenu: d.bodyMarkdown.slice(0, 4000),
         })),
@@ -123,8 +128,11 @@ export function buildChatActionPrompt(
     !activeProjectDetail && globalDocsSummary && globalDocsSummary.length > 0
       ? `\n<documentations_projets>${JSON.stringify(
           globalDocsSummary.map((item) => ({
+            projet_id: item.projectId ?? null,
             projet: item.projectName,
             pages: item.pages.slice(0, 10).map((p) => ({
+              id: p.id ?? null,
+              parent_id: p.parentId ?? null,
               titre: p.title,
               contenu: p.bodyMarkdown.slice(0, 1500),
             })),
@@ -174,6 +182,19 @@ const rawOpSchema = z.discriminatedUnion('kind', [
     title: shortText(200),
     body_markdown: shortText(200_000),
   }),
+  z.object({
+    kind: z.literal('create_doc_page'),
+    project_id: z.string().catch(''),
+    parent_id: z.string().nullable().optional().catch(null),
+    title: shortText(200),
+    body_markdown: shortText(200_000),
+  }),
+  z.object({
+    kind: z.literal('update_doc_page'),
+    page_id: z.string().catch(''),
+    title: shortText(200),
+    body_markdown: shortText(200_000),
+  }),
 ])
 
 const rawChatOutputSchema = z.object({
@@ -181,11 +202,12 @@ const rawChatOutputSchema = z.object({
   operations: z.array(z.unknown()).catch([]),
 })
 
-/** Valide et rapproche un plan d'actions IA contre les IDs réels de projets et tâches. */
+/** Valide et rapproche un plan d'actions IA contre les IDs réels de projets, tâches et pages de doc. */
 export function resolveChatPlan(
   raw: unknown,
   context: AnalysisContext,
   meta: { model: string; generatedAt: string },
+  knownDocPageIds?: ReadonlySet<string>,
 ): AiChatPlan | null {
   const parsed = rawChatOutputSchema.safeParse(raw)
   if (!parsed.success) return null
@@ -226,12 +248,31 @@ export function resolveChatPlan(
         priority: data.priority,
         dueDate,
       })
-    } else {
+    } else if (data.kind === 'create_note') {
       if (!data.title) continue
       const projectId = data.project_id && projectIds.has(data.project_id) ? data.project_id : null
       operations.push({
         kind: 'create_note',
         projectId,
+        title: data.title,
+        bodyMarkdown: data.body_markdown,
+      })
+    } else if (data.kind === 'create_doc_page') {
+      if (!projectIds.has(data.project_id) || !data.title) continue
+      const parentId =
+        data.parent_id && knownDocPageIds?.has(data.parent_id) ? data.parent_id : null
+      operations.push({
+        kind: 'create_doc_page',
+        projectId: data.project_id,
+        parentId,
+        title: data.title,
+        bodyMarkdown: data.body_markdown,
+      })
+    } else {
+      if (!data.title || !knownDocPageIds?.has(data.page_id)) continue
+      operations.push({
+        kind: 'update_doc_page',
+        pageId: data.page_id,
         title: data.title,
         bodyMarkdown: data.body_markdown,
       })
@@ -268,11 +309,12 @@ export function parseChatModelOutput(
   answer: string,
   context: AnalysisContext,
   meta: { model: string; generatedAt: string },
+  knownDocPageIds?: ReadonlySet<string>,
 ): AiChatPlan | null {
   const trimmed = answer.trim()
   if (!trimmed) return null
 
-  const direct = resolveChatPlan(extractJsonObject(trimmed), context, meta)
+  const direct = resolveChatPlan(extractJsonObject(trimmed), context, meta, knownDocPageIds)
   if (direct && (direct.summary || direct.operations.length > 0)) {
     return direct
   }
@@ -283,7 +325,7 @@ export function parseChatModelOutput(
     .replace(/\s*```$/i, '')
     .replace(/\r?\n/g, '\\n')
     .replace(/\t/g, '\\t')
-  const repaired = resolveChatPlan(extractJsonObject(sanitized), context, meta)
+  const repaired = resolveChatPlan(extractJsonObject(sanitized), context, meta, knownDocPageIds)
   if (repaired && (repaired.summary || repaired.operations.length > 0)) {
     return repaired
   }

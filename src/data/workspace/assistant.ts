@@ -78,6 +78,8 @@ export function applyAiChatOperations(
   noteIds: string[]
   createdTaskIds: string[]
   completedTaskIds: string[]
+  createdDocPageIds: string[]
+  updatedDocPageIds: string[]
 }> {
   for (const op of operations) {
     if (op.kind === 'add_project_event' && !projectExists(db, op.projectId)) {
@@ -85,6 +87,19 @@ export function applyAiChatOperations(
     }
     if ((op.kind === 'create_task' || op.kind === 'create_note') && op.projectId) {
       if (!projectExists(db, op.projectId)) return fail('invalid-reference')
+    }
+    if (op.kind === 'create_doc_page') {
+      if (!projectExists(db, op.projectId)) return fail('invalid-reference')
+      if (op.parentId) {
+        const parentExists = db
+          .prepare('SELECT 1 FROM project_doc_page WHERE id = ? AND project_id = ?')
+          .get(op.parentId, op.projectId)
+        if (!parentExists) return fail('invalid-reference')
+      }
+    }
+    if (op.kind === 'update_doc_page') {
+      const exists = db.prepare('SELECT 1 FROM project_doc_page WHERE id = ?').get(op.pageId)
+      if (!exists) return fail('invalid-reference')
     }
     if (op.kind === 'complete_task') {
       const exists = db.prepare('SELECT 1 FROM task WHERE id = ?').get(op.taskId)
@@ -102,6 +117,8 @@ export function applyAiChatOperations(
   const noteIds: string[] = []
   const createdTaskIds: string[] = []
   const completedTaskIds: string[] = []
+  const createdDocPageIds: string[] = []
+  const updatedDocPageIds: string[] = []
 
   try {
     db.transaction(() => {
@@ -151,6 +168,40 @@ export function applyAiChatOperations(
           )
           createdTaskIds.push(taskId)
           if (op.projectId) touchedProjects.add(op.projectId)
+        } else if (op.kind === 'create_doc_page') {
+          const pageId = uuidv7()
+          const maxPosRow = db
+            .prepare(
+              'SELECT COALESCE(MAX(position), -1) + 1 AS next_pos FROM project_doc_page WHERE project_id = ?',
+            )
+            .get(op.projectId) as { next_pos: number }
+          db.prepare(
+            `INSERT INTO project_doc_page (
+              id, project_id, parent_id, title, body_markdown, position, ai_suggested, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+          ).run(
+            pageId,
+            op.projectId,
+            op.parentId,
+            op.title,
+            op.bodyMarkdown,
+            maxPosRow.next_pos,
+            now,
+            now,
+          )
+          createdDocPageIds.push(pageId)
+          touchedProjects.add(op.projectId)
+        } else if (op.kind === 'update_doc_page') {
+          const row = db
+            .prepare('SELECT project_id FROM project_doc_page WHERE id = ?')
+            .get(op.pageId) as { project_id: string } | undefined
+          db.prepare(
+            `UPDATE project_doc_page
+             SET title = ?, body_markdown = ?, ai_suggested = 1, updated_at = ?
+             WHERE id = ?`,
+          ).run(op.title, op.bodyMarkdown, now, op.pageId)
+          updatedDocPageIds.push(op.pageId)
+          if (row?.project_id) touchedProjects.add(row.project_id)
         }
       }
 
@@ -177,7 +228,14 @@ export function applyAiChatOperations(
       }
     }).immediate()
 
-    return ok({ eventIds, noteIds, createdTaskIds, completedTaskIds })
+    return ok({
+      eventIds,
+      noteIds,
+      createdTaskIds,
+      completedTaskIds,
+      createdDocPageIds,
+      updatedDocPageIds,
+    })
   } catch (error) {
     return mapSqliteError(error)
   }

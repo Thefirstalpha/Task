@@ -139,4 +139,51 @@ describe('M6 FTS5, briefing quotidien et bulle IA', () => {
     const cached = dispatchWorkspace(db, 'briefingGet', { date: '2026-11-25' })
     expect(cached.ok && cached.value?.summaryMarkdown).toContain('Envoyer le bilan')
   })
+
+  it('crée et met à jour des pages de documentation via aiChatApply', () => {
+    const p = dispatchWorkspace(db, 'projectCreate', { name: 'Réseau', color: PALETTE[0] })
+    if (!p.ok) throw new Error('projectCreate failed')
+
+    const existing = dispatchWorkspace(db, 'projectDocCreate', {
+      projectId: p.value.id,
+      parentId: null,
+      title: 'Architecture',
+      bodyMarkdown: 'Initial',
+    })
+    if (!existing.ok) throw new Error('projectDocCreate failed')
+
+    const applied = dispatchWorkspace(db, 'aiChatApply', {
+      operations: [
+        {
+          kind: 'create_doc_page',
+          projectId: p.value.id,
+          parentId: existing.value.id,
+          title: 'Plan de reprise',
+          bodyMarkdown: '## Étapes\n\n- Bascule',
+        },
+        {
+          kind: 'update_doc_page',
+          pageId: existing.value.id,
+          title: 'Architecture réseau',
+          bodyMarkdown: '## Schéma\n\nMis à jour par IA.',
+        },
+      ],
+    })
+    expect(applied.ok).toBe(true)
+    if (!applied.ok) return
+    expect(applied.value.createdDocPageIds).toHaveLength(1)
+    expect(applied.value.updatedDocPageIds).toEqual([existing.value.id])
+
+    const docs = dispatchWorkspace(db, 'projectDocsList', { projectId: p.value.id })
+    expect(docs.ok).toBe(true)
+    if (docs.ok) {
+      expect(docs.value).toHaveLength(2)
+      expect(docs.value.find((d) => d.id === existing.value.id)?.bodyMarkdown).toContain(
+        'Mis à jour par IA.',
+      )
+      expect(docs.value.find((d) => d.title === 'Plan de reprise')?.parentId).toBe(
+        existing.value.id,
+      )
+    }
+  })
 })

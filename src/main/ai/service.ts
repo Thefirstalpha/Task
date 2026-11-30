@@ -239,9 +239,11 @@ export class AiService {
       const context = await this.buildContext()
       let activeProjectDetail: ActiveProjectChatDetail | null = null
       let globalDocsSummary: Array<{
+        projectId: string
         projectName: string
-        pages: Array<{ title: string; bodyMarkdown: string }>
+        pages: Array<{ id: string; parentId: string | null; title: string; bodyMarkdown: string }>
       }> = []
+      const knownDocPageIds = new Set<string>()
       if (pageContext?.projectId) {
         const projectId = pageContext.projectId
         const [projRes, docsRes, eventsRes, notesRes, projectTasksRes] = await Promise.all([
@@ -252,14 +254,19 @@ export class AiService {
           this.vault.workspace('tasksList', { projectId, includeDone: true }),
         ])
         if (projRes.ok) {
+          const docPages = docsRes.ok ? docsRes.value : []
+          for (const d of docPages) knownDocPageIds.add(d.id)
           activeProjectDetail = {
             id: projRes.value.id,
             name: projRes.value.name,
             code: projRes.value.code,
             description: projRes.value.description,
-            docs: docsRes.ok
-              ? docsRes.value.map((d) => ({ title: d.title, bodyMarkdown: d.bodyMarkdown }))
-              : [],
+            docs: docPages.map((d) => ({
+              id: d.id,
+              parentId: d.parentId,
+              title: d.title,
+              bodyMarkdown: d.bodyMarkdown,
+            })),
             recentEvents: eventsRes.ok
               ? eventsRes.value.map((e) => ({
                   occurredAt: e.occurredAt,
@@ -288,12 +295,18 @@ export class AiService {
         const docResults = await Promise.all(
           context.projects.slice(0, 15).map(async (proj) => {
             const res = await this.vault.workspace('projectDocsList', { projectId: proj.id })
-            return res.ok && res.value.length > 0
-              ? {
-                  projectName: proj.name,
-                  pages: res.value.map((d) => ({ title: d.title, bodyMarkdown: d.bodyMarkdown })),
-                }
-              : null
+            if (!res.ok || res.value.length === 0) return null
+            for (const d of res.value) knownDocPageIds.add(d.id)
+            return {
+              projectId: proj.id,
+              projectName: proj.name,
+              pages: res.value.map((d) => ({
+                id: d.id,
+                parentId: d.parentId,
+                title: d.title,
+                bodyMarkdown: d.bodyMarkdown,
+              })),
+            }
           }),
         )
         globalDocsSummary = docResults.filter(
@@ -324,7 +337,7 @@ export class AiService {
         model: view.model,
         generatedAt: new Date().toISOString(),
       }
-      const plan = parseChatModelOutput(answer, context, meta)
+      const plan = parseChatModelOutput(answer, context, meta, knownDocPageIds)
       if (!plan) throw new AiClientError('invalid-output')
       logger.info(`[IA] Réponse assistant générée (${plan.operations.length} opération(s)).`)
       return { ok: true, plan }

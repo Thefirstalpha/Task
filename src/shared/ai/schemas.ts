@@ -98,6 +98,19 @@ export const aiChatOperationSchema = z.discriminatedUnion('kind', [
     title: z.string().trim().min(1).max(200),
     bodyMarkdown: z.string().max(200_000),
   }),
+  z.strictObject({
+    kind: z.literal('create_doc_page'),
+    projectId: idSchema,
+    parentId: idSchema.nullable(),
+    title: z.string().trim().min(1).max(200),
+    bodyMarkdown: z.string().max(200_000),
+  }),
+  z.strictObject({
+    kind: z.literal('update_doc_page'),
+    pageId: idSchema,
+    title: z.string().trim().min(1).max(200),
+    bodyMarkdown: z.string().max(200_000),
+  }),
 ])
 
 export const aiProposalSchema = z.strictObject({

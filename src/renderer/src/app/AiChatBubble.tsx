@@ -69,6 +69,10 @@ function describeOperation(
       return `Créer la tâche${op.projectId ? ` (${projectNames.get(op.projectId) ?? 'Projet'})` : ' (transverse)'} : « ${op.title} »`
     case 'create_note':
       return `Créer la note${op.projectId ? ` (${projectNames.get(op.projectId) ?? 'Projet'})` : ''} : « ${op.title} »`
+    case 'create_doc_page':
+      return `Créer la page de doc (${projectNames.get(op.projectId) ?? 'Projet'}) : « ${op.title} »`
+    case 'update_doc_page':
+      return `Mettre à jour la doc : « ${op.title} »`
   }
 }
 
@@ -239,8 +243,10 @@ export default function AiChatBubble() {
     if (selected.length === 0) return
     const result = await applyPlan.mutateAsync({ operations: selected })
     setPlan(null)
+    const docChanges = result.createdDocPageIds.length + result.updatedDocPageIds.length
+    const docSuffix = docChanges > 0 ? `, ${docChanges} page(s) de doc` : ''
     setFeedback(
-      `Appliqué : ${result.eventIds.length} fait(s), ${result.completedTaskIds.length} tâche(s) terminée(s), ${result.createdTaskIds.length} créée(s), ${result.noteIds.length} note(s).`,
+      `Appliqué : ${result.eventIds.length} fait(s), ${result.completedTaskIds.length} tâche(s) terminée(s), ${result.createdTaskIds.length} créée(s), ${result.noteIds.length} note(s)${docSuffix}.`,
     )
   }
 

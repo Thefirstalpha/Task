@@ -69,6 +69,8 @@ export interface WorkspaceOutputs {
     noteIds: string[]
     createdTaskIds: string[]
     completedTaskIds: string[]
+    createdDocPageIds: string[]
+    updatedDocPageIds: string[]
   }
   projectDocsList: ProjectDocPageSummary[]
   projectDocCreate: { id: string }

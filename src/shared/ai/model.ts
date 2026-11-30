@@ -141,6 +141,19 @@ export type AiChatOperation =
       title: string
       bodyMarkdown: string
     }
+  | {
+      kind: 'create_doc_page'
+      projectId: string
+      parentId: string | null
+      title: string
+      bodyMarkdown: string
+    }
+  | {
+      kind: 'update_doc_page'
+      pageId: string
+      title: string
+      bodyMarkdown: string
+    }
 
 export interface AiChatMessage {
   role: 'user' | 'assistant'

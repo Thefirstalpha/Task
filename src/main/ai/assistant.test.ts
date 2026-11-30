@@ -122,4 +122,52 @@ describe('assistant IA (bulle & briefing)', () => {
     expect(plan?.summary).not.toContain('"operations"')
     expect(plan?.operations).toEqual([])
   })
+
+  it('valide create_doc_page et update_doc_page contre les IDs connus', () => {
+    const DOC1 = '01950000-0000-7000-8000-000000000099'
+    const plan = resolveChatPlan(
+      {
+        summary: 'Documentation mise à jour.',
+        operations: [
+          {
+            kind: 'create_doc_page',
+            project_id: P1,
+            parent_id: DOC1,
+            title: 'Runbook SSO',
+            body_markdown: '## Procédure\n\n- Étape 1',
+          },
+          {
+            kind: 'update_doc_page',
+            page_id: DOC1,
+            title: 'Architecture IAM',
+            body_markdown: '## Vue globale\n\nContenu mis à jour.',
+          },
+          {
+            kind: 'update_doc_page',
+            page_id: '01950000-0000-7000-8000-999999999999',
+            title: 'Invalide',
+            body_markdown: 'Ignoré',
+          },
+        ],
+      },
+      context,
+      { model: 'm1', generatedAt: '2026-11-25T10:00:00Z' },
+      new Set([DOC1]),
+    )
+    expect(plan?.operations).toEqual([
+      {
+        kind: 'create_doc_page',
+        projectId: P1,
+        parentId: DOC1,
+        title: 'Runbook SSO',
+        bodyMarkdown: '## Procédure\n\n- Étape 1',
+      },
+      {
+        kind: 'update_doc_page',
+        pageId: DOC1,
+        title: 'Architecture IAM',
+        bodyMarkdown: '## Vue globale\n\nContenu mis à jour.',
+      },
+    ])
+  })
 })
