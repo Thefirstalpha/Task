@@ -1,0 +1,171 @@
+/**
+ * Contrat du domaine Workspace : une méthode = un canal IPC = une fonction preload (`window.task.workspace`).
+ */
+import type { AiDocProposal, AiProposal, DailyBriefingSummary } from '../ai/model'
+import type {
+  NoteSummary,
+  ProjectDocPageSummary,
+  ProjectEventSummary,
+  ProjectSummary,
+  ProjectTimelineEntry,
+  SearchResultItem,
+  SourceItemSummary,
+  TaskSummary,
+  TransverseCrossView,
+  TransverseTopicSummary,
+  WorkspaceOverview,
+  WorkspaceResult,
+} from './model'
+import type { WorkspaceInputs } from './schemas'
+
+export interface WorkspaceOutputs {
+  workspaceOverview: WorkspaceOverview
+  projectsList: ProjectSummary[]
+  projectGet: ProjectSummary
+  projectCreate: { id: string }
+  projectUpdate: null
+  projectDelete: null
+  topicsList: TransverseTopicSummary[]
+  topicCreate: { id: string }
+  topicUpdate: null
+  topicDelete: null
+  topicCrossView: TransverseCrossView
+  tasksList: TaskSummary[]
+  taskCreate: { id: string }
+  taskUpdate: null
+  taskDelete: null
+  taskChecklistAdd: { id: string }
+  taskChecklistToggle: null
+  taskChecklistDelete: null
+  notesList: NoteSummary[]
+  noteGet: NoteSummary
+  noteCreate: { id: string }
+  noteUpdate: null
+  noteDelete: null
+  projectEventsList: ProjectEventSummary[]
+  projectEventCreate: { id: string }
+  projectEventUpdate: null
+  projectEventDelete: null
+  projectTimeline: ProjectTimelineEntry[]
+  sourcesList: SourceItemSummary[]
+  sourceGet: SourceItemSummary
+  sourceUpdateStatus: null
+  sourceDelete: null
+  sourceCommitManual: {
+    eventIds: string[]
+    noteIds: string[]
+    taskIds: string[]
+    projectIds: string[]
+    closedTaskIds: string[]
+  }
+  sourceAnalysisGet: AiProposal | null
+  sourceAnalysisSave: null
+  sourceAnalysisDelete: null
+  workspaceSearch: SearchResultItem[]
+  briefingGet: DailyBriefingSummary | null
+  briefingSave: DailyBriefingSummary
+  aiChatApply: {
+    eventIds: string[]
+    noteIds: string[]
+    createdTaskIds: string[]
+    completedTaskIds: string[]
+  }
+  projectDocsList: ProjectDocPageSummary[]
+  projectDocCreate: { id: string }
+  projectDocUpdate: null
+  projectDocDelete: null
+  projectDocProposalGet: AiDocProposal | null
+  projectDocProposalSave: null
+  projectDocProposalDelete: null
+  projectDocProposalApply: { createdPageIds: string[]; updatedPageIds: string[] }
+}
+
+export type WorkspaceMethod = keyof WorkspaceOutputs
+export type WorkspaceInput<M extends WorkspaceMethod> = WorkspaceInputs[M]
+export type WorkspaceOutput<M extends WorkspaceMethod> = WorkspaceOutputs[M]
+
+export const WORKSPACE_METHODS = [
+  'workspaceOverview',
+  'projectsList',
+  'projectGet',
+  'projectCreate',
+  'projectUpdate',
+  'projectDelete',
+  'topicsList',
+  'topicCreate',
+  'topicUpdate',
+  'topicDelete',
+  'topicCrossView',
+  'tasksList',
+  'taskCreate',
+  'taskUpdate',
+  'taskDelete',
+  'taskChecklistAdd',
+  'taskChecklistToggle',
+  'taskChecklistDelete',
+  'notesList',
+  'noteGet',
+  'noteCreate',
+  'noteUpdate',
+  'noteDelete',
+  'projectEventsList',
+  'projectEventCreate',
+  'projectEventUpdate',
+  'projectEventDelete',
+  'projectTimeline',
+  'sourcesList',
+  'sourceGet',
+  'sourceUpdateStatus',
+  'sourceDelete',
+  'sourceCommitManual',
+  'sourceAnalysisGet',
+  'sourceAnalysisSave',
+  'sourceAnalysisDelete',
+  'workspaceSearch',
+  'briefingGet',
+  'briefingSave',
+  'aiChatApply',
+  'projectDocsList',
+  'projectDocCreate',
+  'projectDocUpdate',
+  'projectDocDelete',
+  'projectDocProposalGet',
+  'projectDocProposalSave',
+  'projectDocProposalDelete',
+  'projectDocProposalApply',
+] as const satisfies readonly WorkspaceMethod[]
+
+type Missing = Exclude<WorkspaceMethod, (typeof WORKSPACE_METHODS)[number]>
+const exhaustive: Missing extends never ? true : Missing = true
+void exhaustive
+
+/** Méthodes en lecture seule : n'invalident pas le cache React Query. */
+export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<WorkspaceMethod>([
+  'workspaceOverview',
+  'projectsList',
+  'projectGet',
+  'topicsList',
+  'topicCrossView',
+  'tasksList',
+  'notesList',
+  'noteGet',
+  'projectEventsList',
+  'projectTimeline',
+  'sourcesList',
+  'sourceGet',
+  'sourceAnalysisGet',
+  'workspaceSearch',
+  'briefingGet',
+  'projectDocsList',
+  'projectDocProposalGet',
+])
+
+export function workspaceChannel(method: WorkspaceMethod): string {
+  return `task:workspace:${method}`
+}
+
+export type WorkspaceClient = {
+  readonly [M in WorkspaceMethod]: (
+    input: WorkspaceInput<M>,
+  ) => Promise<WorkspaceResult<WorkspaceOutput<M>>>
+}

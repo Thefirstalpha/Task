@@ -1,0 +1,45 @@
+# Dépendances et sorties de build
+node_modules/
+out/
+dist/
+release/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Caches
+.eslintcache
+.vite/
+.cache/
+
+# Journaux
+*.log
+npm-debug.log*
+
+# Environnement & secrets — ne jamais committer
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+
+# Données personnelles et professionnelles locales (notes, e-mails, bases)
+*.sqlite
+*.sqlite3
+*.db
+*.msg
+*.eml
+/data/
+/private/
+
+# OS / éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json

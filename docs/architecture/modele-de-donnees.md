@@ -1,0 +1,66 @@
+# Modèle de données (cible)
+
+Ce document décrit le modèle conceptuel cible stocké localement dans SQLite / SQLCipher. Il intègre le découpage multi-sujets, les tâches transverses sans projet, la conservation locale des pièces jointes, l'historique unifié et les actions de l'assistant IA.
+
+## Règles transverses
+
+1. **Distinction Source vs Fragment (Split).** Une `SourceItem` (e-mail, collage Teams, PDF, image, note brute) est enregistrée une fois. Si elle traite de plusieurs sujets, elle produit `N` fragments (`IngestionItem`) : chacun peut viser un projet différent, une tâche transverse autonome, ou créer un nouveau projet.
+2. **Transverses = double dimension.**
+   - **Tâches / notes autonomes sans projet** (`project_id IS NULL`) : actions ponctuelles ou hors projet (ex. _« répondre au mail de Yannick »_).
+   - **Axes / étiquettes transverses (`TransverseTopic`)** : thèmes croisés (ex. _« Sécurité »_, _« Infra »_) pouvant être posés sur un projet, une tâche (avec ou sans projet), un événement ou une note.
+3. **Double datation.** Chaque source et événement distingue `occurred_at` (date réelle de l'e-mail ou de la réunion) et `created_at` (date d'enregistrement).
+4. **Traçabilité & cycle de vie des tâches.** Chaque tâche conserve un lien vers sa source/événement déclencheur (`source_event_id`) ET peut être clôturée par un événement ultérieur (`closed_by_event_id`, par exemple un e-mail de réponse ingéré).
+5. **Historique unifié par projet.** La chronologie d'un projet combine en lecture les `ProjectEvent` (mails, Teams, réunions), les `Note` datées et les `Task` terminées (`completed_at`), avec filtrage par type.
+
+## Diagramme entités-relations
+
+```mermaid
+erDiagram
+  PROJECT ||--o{ PROJECT_EVENT : "événements datés"
+  PROJECT ||--o{ NOTE : regroupe
+  PROJECT ||--o{ TASK : porte
+  PROJECT }o--o{ TRANSVERSE_TOPIC : "lié à"
+
+  SOURCE_ITEM ||--o{ SOURCE_ATTACHMENT : "contient (images, PDF, fichiers)"
+  SOURCE_ITEM ||--o{ INGESTION_ITEM : "découpée en (split)"
+
+  INGESTION_ITEM }o--o| PROJECT : "cible ou propose"
+  INGESTION_ITEM ||--o| PROJECT_EVENT : "crée / met à jour"
+  INGESTION_ITEM ||--o{ TASK : "propose création ou clôture"
+  INGESTION_ITEM }o--o{ TRANSVERSE_TOPIC : "rattache"
+
+  PROJECT_EVENT }o--o{ TRANSVERSE_TOPIC : "étiqueté"
+  NOTE }o--o{ TRANSVERSE_TOPIC : "étiquetée"
+  TASK }o--o{ TRANSVERSE_TOPIC : "étiquetée"
+
+  TASK ||--o{ TASK_CHECKLIST_ITEM : "sous-étapes"
+  PROJECT_EVENT |o--o{ TASK : "déclenche / clôture"
+  NOTE |o--o{ TASK : "extrait"
+```
+
+## Entités principales
+
+| Entité                | Rôle                                                                                                       | Champs clés pressentis                                                                                                                                                                                                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Project**           | Dossier suivi dans la durée.                                                                               | `id`, `name`, `code`, `aliases` (mots-clés pour l'IA), `description`, `status` (`active`, `paused`, `done`, `archived`), `color`, `updated_at`                                                                                                                                                       |
+| **TransverseTopic**   | Axe transverse réutilisable à travers projets et tâches autonomes.                                         | `id`, `name`, `description`, `color`, `archived`                                                                                                                                                                                                                                                     |
+| **SourceItem**        | Entrée brute ingérée (Outlook, Teams, réunion, fichier, collage universel).                                | `id`, `kind` (`email`, `teams`, `meeting`, `document`, `image`, `clipboard`), `title`, `sender_or_author`, `occurred_at`, `raw_text`, `content_hash`, `external_ref`                                                                                                                                 |
+| **SourceAttachment**  | Fichier, PDF ou image déposé/collé avec une source, conservé localement par empreinte SHA-256 (`ADR-011`). | `id`, `source_id`, `filename`, `mime_type`, `size_bytes`, `sha256`, `extracted_text`, `storage_ref`                                                                                                                                                                                                  |
+| **IngestionItem**     | Proposition issue du découpage IA (ou saisie manuelle) en attente de validation.                           | `id`, `source_id`, `split_index`, `action_kind` (`create_event`, `update_project`, `close_tasks`, `transverse_only`), `target_project_id`, `proposed_new_project`, `summary`, `raw_excerpt`, `status` (`pending`, `accepted`, `rejected`), `confidence`                                              |
+| **ProjectEvent**      | Événement daté dans l'historique d'un projet (info, décision, mail reçu/envoyé, réunion).                  | `id`, `project_id`, `source_id`, `event_type` (`email`, `teams`, `meeting`, `decision`, `milestone`, `update`), `occurred_at`, `title`, `content`, `actors`                                                                                                                                          |
+| **Note**              | Note structurée (éditeur riche ↔ Markdown). Peut être liée à un projet ou autonome/transverse.             | `id`, `project_id` (nullable), `title`, `body_markdown`, `meeting_date`, `participants`, `pinned`, `updated_at`                                                                                                                                                                                      |
+| **Task**              | Tâche actionnable (vue Kanban + liste globale). `project_id` est nul pour les tâches transverses.          | `id`, `project_id` (nullable), `source_event_id` (nullable), `closed_by_event_id` (nullable), `title`, `description`, `column_status` (`todo`, `in_progress`, `waiting`, `done`), `priority` (`low`, `medium`, `high`, `urgent`), `importance`, `due_date`, `waiting_on`, `position`, `completed_at` |
+| **TaskChecklistItem** | Sous-étape cochable dans une tâche.                                                                        | `id`, `task_id`, `label`, `done`, `position`                                                                                                                                                                                                                                                         |
+| **DailyBriefing**     | Cache du résumé quotidien IA (évite de régénérer inutilement à chaque ouverture de page).                  | `id`, `briefing_date` (`AAAA-MM-JJ`), `summary_markdown`, `highlighted_task_ids`, `generated_at`, `provider_id`                                                                                                                                                                                      |
+
+## Règles clés
+
+- **Identifiants** : UUIDv7 (triables chronologiquement).
+- **Horodatages et dates** : dates métier calendaires `AAAA-MM-JJ` (`occurred_at`, `meeting_date`, `due_date`) ; horodatages UTC ISO 8601 (`created_at`, `updated_at`, `completed_at`).
+- **Tables `STRICT` (schémas v1 à v4)** : toutes les tables cœur (`project`, `transverse_topic`, `project_transverse`, `project_event` — enrichi en v2 avec `source_id`, `project_event_transverse`, `note`, `note_transverse`, `task`, `task_transverse`, `task_checklist_item`, `source_item`, `source_attachment`, `source_analysis`, `daily_briefing`) utilisent `STRICT` et des clés étrangères actives (`PRAGMA foreign_keys = ON`).
+- **Recherche plein texte** : index virtuel SQLite `FTS5` (`search_index`, `unicode61 remove_diacritics 2`) maintenu par déclencheurs SQL sur les projets, événements d'historique, notes, tâches et sources.
+- **Tâche déclenchée ou clôturée par l'ingestion** : lorsqu'un e-mail de réponse est ingéré, l'IA peut proposer un `IngestionItem` contenant à la fois l'événement de mise à jour (`ProjectEvent`) et la liste des `Task` existantes dont le statut passerait à `done` après validation de l'utilisateur.
+- **Pièces jointes locales (`SourceAttachment`)** : les copies locales (e-mails, PDF, documents, images) sont stockées et dédupliquées par SHA-256 dans le dossier géré par Task (`%APPDATA%/Task/attachments/`), afin de pouvoir être rouvertes depuis n'importe quel événement ou note liée.
+- **Documentation structurée par projet (`ProjectDocPage`, `ProjectDocProposal`, schéma v5)** :
+  - `project_doc_page` : pages hiérarchiques rattachées à un projet (`parent_id` auto-référentiel avec `ON DELETE SET NULL`, `title`, `body_markdown`, `position`, `ai_suggested`), indexées en plein texte dans `search_index` (`kind = 'doc'`) via triggers SQLite FTS5.
+  - `project_doc_proposal` : file d'attente de proposition IA par projet (`proposal_json`, `model`, `created_at`), jamais appliquée sans validation explicite de l'utilisateur (`projectDocProposalApply`).

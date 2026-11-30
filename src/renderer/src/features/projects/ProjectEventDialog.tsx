@@ -1,0 +1,232 @@
+import { useId, useState } from 'react'
+import { todayIsoDate } from '@shared/dates'
+import {
+  EVENT_TYPES,
+  type EventType,
+  type ProjectEventSummary,
+  type TransverseTopicSummary,
+} from '@shared/workspace/model'
+import { Button } from '../../components/ui/Button'
+import { Dialog } from '../../components/ui/Dialog'
+import { TopicPicker } from '../../components/ui/TopicPicker'
+import { useT } from '../../i18n'
+import { useWorkspaceMutation, workspaceErrorCode } from '../../lib/workspace'
+
+interface ProjectEventDialogProps {
+  open: boolean
+  onClose: () => void
+  projectId: string
+  event?: ProjectEventSummary | null
+  topics: readonly TransverseTopicSummary[]
+}
+
+export function ProjectEventDialog({
+  open,
+  onClose,
+  projectId,
+  event,
+  topics,
+}: ProjectEventDialogProps) {
+  const t = useT()
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={event ? 'Modifier le fait d’historique' : t.projects.timeline.addEvent}
+      subtitle="Consigne une décision, un point oral, un échange Teams ou un e-mail daté."
+    >
+      {open ? (
+        <ProjectEventForm
+          key={event?.id ?? 'new'}
+          onClose={onClose}
+          projectId={projectId}
+          event={event}
+          topics={topics}
+        />
+      ) : null}
+    </Dialog>
+  )
+}
+
+function ProjectEventForm({
+  onClose,
+  projectId,
+  event,
+  topics,
+}: Omit<ProjectEventDialogProps, 'open'>) {
+  const t = useT()
+  const baseId = useId()
+  const [eventType, setEventType] = useState<EventType>(event?.eventType ?? 'meeting')
+  const [occurredAt, setOccurredAt] = useState(event?.occurredAt ?? todayIsoDate())
+  const [title, setTitle] = useState(event?.title ?? '')
+  const [actorsText, setActorsText] = useState(event?.actors.join(', ') ?? '')
+  const [sourceRef, setSourceRef] = useState(event?.sourceRef ?? '')
+  const [content, setContent] = useState(event?.content ?? '')
+  const [topicIds, setTopicIds] = useState<string[]>(event?.topicIds ?? [])
+  const [error, setError] = useState<string | null>(null)
+
+  const createEvent = useWorkspaceMutation('projectEventCreate')
+  const updateEvent = useWorkspaceMutation('projectEventUpdate')
+  const busy = createEvent.isPending || updateEvent.isPending
+
+  const submit = async () => {
+    const trimmed = title.trim()
+    if (!trimmed) return
+    setError(null)
+    const actors = actorsText
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+
+    try {
+      if (event) {
+        await updateEvent.mutateAsync({
+          id: event.id,
+          eventType,
+          occurredAt,
+          title: trimmed,
+          content: content.trim(),
+          actors,
+          sourceRef: sourceRef.trim(),
+          topicIds,
+        })
+      } else {
+        await createEvent.mutateAsync({
+          projectId,
+          eventType,
+          occurredAt,
+          title: trimmed,
+          content: content.trim(),
+          actors,
+          sourceRef: sourceRef.trim(),
+          topicIds,
+        })
+      }
+      onClose()
+    } catch (failure) {
+      setError(t.errors[workspaceErrorCode(failure)])
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        void submit()
+      }}
+      className="flex flex-col gap-3.5"
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${baseId}-type`} className="mb-1 block text-xs font-medium text-fg-2">
+            {t.projects.timeline.fields.type}
+          </label>
+          <select
+            id={`${baseId}-type`}
+            value={eventType}
+            onChange={(e) => setEventType(e.target.value as EventType)}
+            className="h-9 w-full rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
+          >
+            {EVENT_TYPES.map((value) => (
+              <option key={value} value={value}>
+                {t.projects.timeline.eventTypes[value]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={`${baseId}-date`} className="mb-1 block text-xs font-medium text-fg-2">
+            {t.projects.timeline.fields.date}
+          </label>
+          <input
+            id={`${baseId}-date`}
+            type="date"
+            required
+            value={occurredAt}
+            onChange={(e) => setOccurredAt(e.target.value)}
+            className="h-9 w-full rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor={`${baseId}-title`} className="mb-1 block text-xs font-medium text-fg-2">
+          {t.projects.timeline.fields.title}
+        </label>
+        <input
+          id={`${baseId}-title`}
+          required
+          autoFocus
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Ex. Validation architecture SSO par l’équipe Sécurité"
+          className="h-9 w-full rounded-md border border-border-strong bg-surface-2 px-3 text-sm text-fg"
+        />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${baseId}-actors`} className="mb-1 block text-xs font-medium text-fg-2">
+            {t.projects.timeline.fields.actors}
+          </label>
+          <input
+            id={`${baseId}-actors`}
+            value={actorsText}
+            onChange={(e) => setActorsText(e.target.value)}
+            placeholder="Paul, Sophie…"
+            className="h-9 w-full rounded-md border border-border-strong bg-surface-2 px-3 text-sm text-fg"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${baseId}-ref`} className="mb-1 block text-xs font-medium text-fg-2">
+            {t.projects.timeline.fields.sourceRef}
+          </label>
+          <input
+            id={`${baseId}-ref`}
+            value={sourceRef}
+            onChange={(e) => setSourceRef(e.target.value)}
+            placeholder="Mail « Point Go-Live »"
+            className="h-9 w-full rounded-md border border-border-strong bg-surface-2 px-3 text-sm text-fg"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor={`${baseId}-content`} className="mb-1 block text-xs font-medium text-fg-2">
+          {t.projects.timeline.fields.content}
+        </label>
+        <textarea
+          id={`${baseId}-content`}
+          rows={4}
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          className="w-full rounded-md border border-border-strong bg-surface-2 p-2.5 text-sm text-fg"
+        />
+      </div>
+
+      {topics.length > 0 ? (
+        <div>
+          <span className="mb-1.5 block text-xs font-medium text-fg-2">
+            {t.projects.fields.topics}
+          </span>
+          <TopicPicker topics={topics} selectedIds={topicIds} onChange={setTopicIds} />
+        </div>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="text-xs text-[color:var(--tk-status-critical)]">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="flex justify-end gap-2 border-t border-border pt-3">
+        <Button variant="ghost" onClick={onClose}>
+          Annuler
+        </Button>
+        <Button type="submit" variant="primary" disabled={busy || !title.trim()}>
+          {event ? 'Enregistrer' : 'Ajouter à l’historique'}
+        </Button>
+      </div>
+    </form>
+  )
+}

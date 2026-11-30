@@ -1,0 +1,321 @@
+import { z } from 'zod'
+import { isValidIsoDate } from '../dates'
+import {
+  aiChatOperationSchema,
+  aiDocPageOperationSchema,
+  aiDocProposalSchema,
+  aiProposalSchema,
+} from '../ai/schemas'
+import { SOURCE_STATUSES } from '../ingestion/model'
+import { UUID_PATTERN } from '../uuid'
+import { EVENT_TYPES, PROJECT_STATUSES, TASK_COLUMN_STATUSES, TASK_PRIORITIES } from './model'
+
+const idSchema = z.string().regex(UUID_PATTERN)
+const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+const isoDateSchema = z.string().refine(isValidIsoDate, 'Date ISO attendue (AAAA-MM-JJ)')
+const shortText = (max: number) => z.string().trim().min(1).max(max)
+const optionalText = (max: number) => z.string().trim().max(max)
+const stringList = (maxItems: number, maxLen: number) =>
+  z.array(z.string().trim().min(1).max(maxLen)).max(maxItems)
+
+const manualCommitItemSchema = z.strictObject({
+  projectId: idSchema.nullable(),
+  /** Création d'un nouveau projet dans la même transaction (exclusif avec `projectId`). */
+  newProject: z
+    .strictObject({
+      name: shortText(120),
+      description: optionalText(2_000).optional(),
+      aliases: stringList(30, 80).optional(),
+    })
+    .optional(),
+  /** Tâches ouvertes à clore par cette source (ex. e-mail de réponse). */
+  closeTaskIds: z.array(idSchema).max(50).optional(),
+  event: z
+    .strictObject({
+      eventType: z.enum(EVENT_TYPES),
+      occurredAt: isoDateSchema,
+      title: shortText(200),
+      content: z.string().trim().max(50_000).optional(),
+      actors: stringList(50, 100).optional(),
+      topicIds: z.array(idSchema).max(30).optional(),
+    })
+    .optional(),
+  note: z
+    .strictObject({
+      title: shortText(200),
+      bodyMarkdown: z.string().max(200_000),
+      meetingDate: isoDateSchema.nullable().optional(),
+      participants: stringList(50, 100).optional(),
+      topicIds: z.array(idSchema).max(30).optional(),
+    })
+    .optional(),
+  tasks: z
+    .array(
+      z.strictObject({
+        title: shortText(200),
+        description: optionalText(5_000).optional(),
+        priority: z.enum(TASK_PRIORITIES).optional(),
+        importance: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+        dueDate: isoDateSchema.nullable().optional(),
+        waitingOn: optionalText(120).optional(),
+        topicIds: z.array(idSchema).max(30).optional(),
+      }),
+    )
+    .max(50)
+    .optional(),
+})
+
+export const WORKSPACE_INPUTS = {
+  workspaceOverview: z.strictObject({}),
+
+  projectsList: z.strictObject({
+    includeArchived: z.boolean().optional(),
+  }),
+  projectGet: z.strictObject({
+    id: idSchema,
+  }),
+  projectCreate: z.strictObject({
+    name: shortText(120),
+    code: optionalText(16).optional(),
+    aliases: stringList(30, 80).optional(),
+    description: optionalText(2_000).optional(),
+    status: z.enum(PROJECT_STATUSES).optional(),
+    color: colorSchema,
+    topicIds: z.array(idSchema).max(30).optional(),
+  }),
+  projectUpdate: z.strictObject({
+    id: idSchema,
+    name: shortText(120).optional(),
+    code: optionalText(16).optional(),
+    aliases: stringList(30, 80).optional(),
+    description: optionalText(2_000).optional(),
+    status: z.enum(PROJECT_STATUSES).optional(),
+    color: colorSchema.optional(),
+    topicIds: z.array(idSchema).max(30).optional(),
+  }),
+  projectDelete: z.strictObject({
+    id: idSchema,
+  }),
+
+  topicsList: z.strictObject({
+    includeArchived: z.boolean().optional(),
+  }),
+  topicCreate: z.strictObject({
+    name: shortText(80),
+    description: optionalText(500).optional(),
+    color: colorSchema,
+  }),
+  topicUpdate: z.strictObject({
+    id: idSchema,
+    name: shortText(80).optional(),
+    description: optionalText(500).optional(),
+    color: colorSchema.optional(),
+    archived: z.boolean().optional(),
+  }),
+  topicDelete: z.strictObject({
+    id: idSchema,
+  }),
+  topicCrossView: z.strictObject({
+    topicId: idSchema,
+  }),
+
+  tasksList: z.strictObject({
+    projectId: idSchema.nullable().optional(),
+    topicId: idSchema.optional(),
+    status: z.enum(TASK_COLUMN_STATUSES).optional(),
+    includeDone: z.boolean().optional(),
+  }),
+  taskCreate: z.strictObject({
+    projectId: idSchema.nullable().optional(),
+    sourceNoteId: idSchema.nullable().optional(),
+    sourceEventId: idSchema.nullable().optional(),
+    title: shortText(200),
+    description: optionalText(5_000).optional(),
+    columnStatus: z.enum(TASK_COLUMN_STATUSES).optional(),
+    priority: z.enum(TASK_PRIORITIES).optional(),
+    importance: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+    dueDate: isoDateSchema.nullable().optional(),
+    waitingOn: optionalText(120).optional(),
+    topicIds: z.array(idSchema).max(30).optional(),
+  }),
+  taskUpdate: z.strictObject({
+    id: idSchema,
+    projectId: idSchema.nullable().optional(),
+    title: shortText(200).optional(),
+    description: optionalText(5_000).optional(),
+    columnStatus: z.enum(TASK_COLUMN_STATUSES).optional(),
+    priority: z.enum(TASK_PRIORITIES).optional(),
+    importance: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+    dueDate: isoDateSchema.nullable().optional(),
+    waitingOn: optionalText(120).optional(),
+    position: z.number().int().min(0).max(1_000_000).optional(),
+    topicIds: z.array(idSchema).max(30).optional(),
+  }),
+  taskDelete: z.strictObject({
+    id: idSchema,
+  }),
+  taskChecklistAdd: z.strictObject({
+    taskId: idSchema,
+    label: shortText(200),
+  }),
+  taskChecklistToggle: z.strictObject({
+    id: idSchema,
+    done: z.boolean(),
+  }),
+  taskChecklistDelete: z.strictObject({
+    id: idSchema,
+  }),
+
+  notesList: z.strictObject({
+    projectId: idSchema.nullable().optional(),
+    topicId: idSchema.optional(),
+    includeArchived: z.boolean().optional(),
+  }),
+  noteGet: z.strictObject({
+    id: idSchema,
+  }),
+  noteCreate: z.strictObject({
+    projectId: idSchema.nullable().optional(),
+    title: shortText(200),
+    bodyMarkdown: z.string().max(200_000).optional(),
+    meetingDate: isoDateSchema.nullable().optional(),
+    participants: stringList(50, 100).optional(),
+    pinned: z.boolean().optional(),
+    topicIds: z.array(idSchema).max(30).optional(),
+  }),
+  noteUpdate: z.strictObject({
+    id: idSchema,
+    projectId: idSchema.nullable().optional(),
+    title: shortText(200).optional(),
+    bodyMarkdown: z.string().max(200_000).optional(),
+    meetingDate: isoDateSchema.nullable().optional(),
+    participants: stringList(50, 100).optional(),
+    pinned: z.boolean().optional(),
+    archived: z.boolean().optional(),
+    topicIds: z.array(idSchema).max(30).optional(),
+  }),
+  noteDelete: z.strictObject({
+    id: idSchema,
+  }),
+
+  projectEventsList: z.strictObject({
+    projectId: idSchema,
+    eventType: z.enum(EVENT_TYPES).optional(),
+    topicId: idSchema.optional(),
+  }),
+  projectEventCreate: z.strictObject({
+    projectId: idSchema,
+    sourceId: idSchema.nullable().optional(),
+    eventType: z.enum(EVENT_TYPES),
+    occurredAt: isoDateSchema,
+    title: shortText(200),
+    content: z.string().trim().max(50_000).optional(),
+    actors: stringList(50, 100).optional(),
+    sourceRef: optionalText(500).optional(),
+    topicIds: z.array(idSchema).max(30).optional(),
+  }),
+  projectEventUpdate: z.strictObject({
+    id: idSchema,
+    eventType: z.enum(EVENT_TYPES).optional(),
+    occurredAt: isoDateSchema.optional(),
+    title: shortText(200).optional(),
+    content: z.string().trim().max(50_000).optional(),
+    actors: stringList(50, 100).optional(),
+    sourceRef: optionalText(500).optional(),
+    topicIds: z.array(idSchema).max(30).optional(),
+  }),
+  projectEventDelete: z.strictObject({
+    id: idSchema,
+  }),
+
+  projectTimeline: z.strictObject({
+    projectId: idSchema,
+    filterKind: z.enum(['all', 'event', 'note', 'completed_task']).optional(),
+    eventType: z.enum(EVENT_TYPES).optional(),
+    topicId: idSchema.optional(),
+    query: optionalText(120).optional(),
+  }),
+
+  sourcesList: z.strictObject({
+    status: z.enum(SOURCE_STATUSES).optional(),
+  }),
+  sourceGet: z.strictObject({
+    id: idSchema,
+  }),
+  sourceUpdateStatus: z.strictObject({
+    id: idSchema,
+    status: z.enum(SOURCE_STATUSES),
+  }),
+  sourceDelete: z.strictObject({
+    id: idSchema,
+  }),
+  sourceCommitManual: z.strictObject({
+    sourceId: idSchema,
+    markProcessed: z.boolean().optional(),
+    items: z.array(manualCommitItemSchema).min(1).max(20),
+  }),
+  sourceAnalysisGet: z.strictObject({
+    sourceId: idSchema,
+  }),
+  sourceAnalysisSave: z.strictObject({
+    sourceId: idSchema,
+    proposal: aiProposalSchema,
+  }),
+  sourceAnalysisDelete: z.strictObject({
+    sourceId: idSchema,
+  }),
+  workspaceSearch: z.strictObject({
+    query: z.string().trim().max(200),
+    limit: z.number().int().min(1).max(50).optional(),
+  }),
+  briefingGet: z.strictObject({
+    date: isoDateSchema.optional(),
+  }),
+  briefingSave: z.strictObject({
+    briefingDate: isoDateSchema,
+    summaryMarkdown: z.string().max(40_000),
+    highlightedTaskIds: z.array(idSchema).max(30),
+    model: z.string().trim().min(1).max(100),
+  }),
+  aiChatApply: z.strictObject({
+    operations: z.array(aiChatOperationSchema).min(1).max(20),
+  }),
+  projectDocsList: z.strictObject({
+    projectId: idSchema,
+  }),
+  projectDocCreate: z.strictObject({
+    projectId: idSchema,
+    parentId: idSchema.nullable().optional(),
+    title: shortText(200),
+    bodyMarkdown: z.string().max(200_000).optional(),
+    position: z.number().int().min(0).max(100_000).optional(),
+  }),
+  projectDocUpdate: z.strictObject({
+    id: idSchema,
+    parentId: idSchema.nullable().optional(),
+    title: shortText(200).optional(),
+    bodyMarkdown: z.string().max(200_000).optional(),
+    position: z.number().int().min(0).max(100_000).optional(),
+  }),
+  projectDocDelete: z.strictObject({
+    id: idSchema,
+  }),
+  projectDocProposalGet: z.strictObject({
+    projectId: idSchema,
+  }),
+  projectDocProposalSave: z.strictObject({
+    projectId: idSchema,
+    proposal: aiDocProposalSchema,
+  }),
+  projectDocProposalDelete: z.strictObject({
+    projectId: idSchema,
+  }),
+  projectDocProposalApply: z.strictObject({
+    projectId: idSchema,
+    operations: z.array(aiDocPageOperationSchema).min(1).max(15),
+  }),
+} as const
+
+export type WorkspaceInputs = {
+  [K in keyof typeof WORKSPACE_INPUTS]: z.infer<(typeof WORKSPACE_INPUTS)[K]>
+}

@@ -1,0 +1,184 @@
+import type { DailyBriefingSummary } from '@shared/ai/model'
+import { todayIsoDate } from '@shared/dates'
+import { uuidv7 } from '@shared/uuid'
+import type { WorkspaceResult } from '@shared/workspace/model'
+import type { WorkspaceInputs } from '@shared/workspace/schemas'
+import type { Db } from '../db/connection'
+import { fail, mapSqliteError, nowIso, ok, parseStringArray, projectExists } from './helpers'
+
+interface BriefingRow {
+  id: string
+  briefing_date: string
+  summary_markdown: string
+  highlighted_task_ids_json: string
+  model: string
+  generated_at: string
+}
+
+function toBriefingSummary(row: BriefingRow): DailyBriefingSummary {
+  return {
+    id: row.id,
+    briefingDate: row.briefing_date,
+    summaryMarkdown: row.summary_markdown,
+    highlightedTaskIds: parseStringArray(row.highlighted_task_ids_json),
+    model: row.model,
+    generatedAt: row.generated_at,
+  }
+}
+
+export function getDailyBriefing(
+  db: Db,
+  { date }: WorkspaceInputs['briefingGet'],
+): WorkspaceResult<DailyBriefingSummary | null> {
+  const targetDate = date ?? todayIsoDate()
+  const row = db.prepare('SELECT * FROM daily_briefing WHERE briefing_date = ?').get(targetDate) as
+    BriefingRow | undefined
+  return ok(row ? toBriefingSummary(row) : null)
+}
+
+export function saveDailyBriefing(
+  db: Db,
+  input: WorkspaceInputs['briefingSave'],
+): WorkspaceResult<DailyBriefingSummary> {
+  const id = uuidv7()
+  const now = nowIso()
+  db.prepare(
+    `INSERT INTO daily_briefing (
+      id, briefing_date, summary_markdown, highlighted_task_ids_json, model, generated_at
+    ) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(briefing_date) DO UPDATE SET
+      summary_markdown = excluded.summary_markdown,
+      highlighted_task_ids_json = excluded.highlighted_task_ids_json,
+      model = excluded.model,
+      generated_at = excluded.generated_at`,
+  ).run(
+    id,
+    input.briefingDate,
+    input.summaryMarkdown,
+    JSON.stringify(input.highlightedTaskIds),
+    input.model,
+    now,
+  )
+
+  const saved = db
+    .prepare('SELECT * FROM daily_briefing WHERE briefing_date = ?')
+    .get(input.briefingDate) as BriefingRow
+  return ok(toBriefingSummary(saved))
+}
+
+/**
+ * Applique en une transaction atomique un plan d'actions validé par l'utilisateur
+ * depuis la bulle IA (événements projet, clôture et création de tâches, notes).
+ */
+export function applyAiChatOperations(
+  db: Db,
+  { operations }: WorkspaceInputs['aiChatApply'],
+): WorkspaceResult<{
+  eventIds: string[]
+  noteIds: string[]
+  createdTaskIds: string[]
+  completedTaskIds: string[]
+}> {
+  for (const op of operations) {
+    if (op.kind === 'add_project_event' && !projectExists(db, op.projectId)) {
+      return fail('invalid-reference')
+    }
+    if ((op.kind === 'create_task' || op.kind === 'create_note') && op.projectId) {
+      if (!projectExists(db, op.projectId)) return fail('invalid-reference')
+    }
+    if (op.kind === 'complete_task') {
+      const exists = db.prepare('SELECT 1 FROM task WHERE id = ?').get(op.taskId)
+      if (!exists) return fail('invalid-reference')
+    }
+  }
+
+  const now = nowIso()
+  const nextPosRow = db
+    .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next_pos FROM task')
+    .get() as { next_pos: number }
+  let nextPos = nextPosRow.next_pos
+
+  const eventIds: string[] = []
+  const noteIds: string[] = []
+  const createdTaskIds: string[] = []
+  const completedTaskIds: string[] = []
+
+  try {
+    db.transaction(() => {
+      const createdEventByProject = new Map<string, string>()
+      const touchedProjects = new Set<string>()
+
+      for (const op of operations) {
+        if (op.kind === 'add_project_event') {
+          const eventId = uuidv7()
+          db.prepare(
+            `INSERT INTO project_event (
+              id, project_id, source_id, event_type, occurred_at, title, content,
+              actors_json, source_ref, created_at, updated_at
+            ) VALUES (?, ?, NULL, ?, ?, ?, ?, '[]', 'assistant-ia', ?, ?)`,
+          ).run(eventId, op.projectId, op.eventType, op.occurredAt, op.title, op.content, now, now)
+          eventIds.push(eventId)
+          createdEventByProject.set(op.projectId, eventId)
+          touchedProjects.add(op.projectId)
+        } else if (op.kind === 'create_note') {
+          const noteId = uuidv7()
+          db.prepare(
+            `INSERT INTO note (
+              id, project_id, title, body_markdown, meeting_date, participants_json,
+              pinned, archived, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, NULL, '[]', 0, 0, ?, ?)`,
+          ).run(noteId, op.projectId, op.title, op.bodyMarkdown, now, now)
+          noteIds.push(noteId)
+          if (op.projectId) touchedProjects.add(op.projectId)
+        } else if (op.kind === 'create_task') {
+          const taskId = uuidv7()
+          db.prepare(
+            `INSERT INTO task (
+              id, project_id, source_note_id, source_event_id, closed_by_event_id,
+              title, description, column_status, priority, importance, due_date,
+              waiting_on, position, completed_at, created_at, updated_at
+            ) VALUES (?, ?, NULL, NULL, NULL, ?, ?, 'todo', ?, 2, ?, '', ?, NULL, ?, ?)`,
+          ).run(
+            taskId,
+            op.projectId,
+            op.title,
+            op.description,
+            op.priority,
+            op.dueDate,
+            nextPos++,
+            now,
+            now,
+          )
+          createdTaskIds.push(taskId)
+          if (op.projectId) touchedProjects.add(op.projectId)
+        }
+      }
+
+      const taskProjStmt = db.prepare('SELECT project_id FROM task WHERE id = ?')
+      const closeStmt = db.prepare(
+        `UPDATE task
+         SET column_status = 'done', completed_at = ?, closed_by_event_id = ?, updated_at = ?
+         WHERE id = ? AND column_status != 'done'`,
+      )
+      for (const op of operations) {
+        if (op.kind !== 'complete_task') continue
+        const row = taskProjStmt.get(op.taskId) as { project_id: string | null } | undefined
+        const closedByEventId = row?.project_id
+          ? (createdEventByProject.get(row.project_id) ?? null)
+          : null
+        const info = closeStmt.run(now, closedByEventId, now, op.taskId)
+        if (info.changes > 0) completedTaskIds.push(op.taskId)
+        if (row?.project_id) touchedProjects.add(row.project_id)
+      }
+
+      const touchProject = db.prepare('UPDATE project SET updated_at = ? WHERE id = ?')
+      for (const projectId of touchedProjects) {
+        touchProject.run(now, projectId)
+      }
+    }).immediate()
+
+    return ok({ eventIds, noteIds, createdTaskIds, completedTaskIds })
+  } catch (error) {
+    return mapSqliteError(error)
+  }
+}

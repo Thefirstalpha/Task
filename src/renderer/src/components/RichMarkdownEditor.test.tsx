@@ -1,0 +1,40 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { RichMarkdownEditor } from './RichMarkdownEditor'
+
+function Harness({ initial, onConvert }: { initial: string; onConvert?: (title: string) => void }) {
+  const [value, setValue] = useState(initial)
+  return (
+    <div>
+      <RichMarkdownEditor value={value} onChange={setValue} onConvertToTask={onConvert} />
+      <output data-testid="raw">{value}</output>
+    </div>
+  )
+}
+
+describe('RichMarkdownEditor', () => {
+  it('bascule entre Riche et Markdown, coche des tâches et convertit une ligne en tâche', () => {
+    const onConvert = vi.fn()
+    render(<Harness initial={'## Réunion\n\n- [ ] Relancer **Marc**'} onConvert={onConvert} />)
+
+    // Mode Riche : checkbox interactive et bouton de conversion
+    const checkbox = screen.getByRole('checkbox', { name: /Relancer/i })
+    expect(checkbox).not.toBeChecked()
+    fireEvent.click(checkbox)
+    expect(screen.getByTestId('raw').textContent).toContain('- [x] Relancer **Marc**')
+
+    fireEvent.click(screen.getByRole('button', { name: '→ Tâche' }))
+    expect(onConvert).toHaveBeenCalledWith('Relancer Marc')
+
+    // Bascule en Markdown brut et édition
+    fireEvent.click(screen.getByRole('radio', { name: 'Markdown' }))
+    const textarea = screen.getByRole('textbox', { name: 'Contenu Markdown' })
+    fireEvent.change(textarea, { target: { value: '# Titre modifié\n\n- Point A' } })
+
+    // Retour en Riche : reflète le Markdown modifié
+    fireEvent.click(screen.getByRole('radio', { name: 'Riche' }))
+    expect(screen.getByText('Titre modifié')).toBeInTheDocument()
+    expect(screen.getByText('Point A')).toBeInTheDocument()
+  })
+})

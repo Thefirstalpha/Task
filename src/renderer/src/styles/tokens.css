@@ -1,0 +1,101 @@
+/*
+ * Design tokens Task — thème « Vice Sunset » (repris de Fluxo).
+ *
+ * Fonds NEUTRES (inspirés des thèmes « Modern » des éditeurs de code), couleur réservée
+ * aux cadres, textes d'accent, boutons et données. Référence : docs/design/systeme-de-design.md.
+ *
+ * Le thème est piloté par le process main (nativeTheme.themeSource) qui fait basculer
+ * `prefers-color-scheme` : le bon jeu de couleurs s'applique dès la première image, sans script.
+ *
+ * ⚠ --tk-bg / --tk-titlebar / --tk-text doivent rester alignés sur src/shared/theme-chrome.ts
+ *   (vérifié par tokens.test.ts).
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Neutres */
+  --tk-bg: #f8f8f8;
+  --tk-titlebar: #f8f8f8;
+  --tk-surface: #ffffff;
+  --tk-surface-2: #f3f3f3;
+  --tk-surface-3: #ebebeb;
+  --tk-border: #e5e5e5;
+  --tk-border-strong: #d4d4d4;
+  --tk-text: #1f1f1f;
+  --tk-text-2: #4d4d4d;
+  --tk-text-muted: #6b6b6b;
+  --tk-shadow: rgb(0 0 0 / 0.06);
+
+  /* Accents « Vice Sunset » — tous ≥ 4,5:1 sur la surface (texte normal, WCAG AA) */
+  --tk-pink: #c8175f;
+  --tk-orange: #b93c06;
+  --tk-violet: #6d28d9;
+  --tk-teal: #0b7a72;
+  --tk-gold: #8a5a00;
+  --tk-glow: rgb(200 23 95 / 0.16);
+
+  /* Dégradés signature */
+  --tk-gradient-sunset: linear-gradient(100deg, #d9480f 0%, #d0156a 52%, #7c3aed 100%);
+  --tk-gradient-action: linear-gradient(100deg, #c8175f 0%, #c2410c 100%);
+  --tk-on-action: #ffffff;
+
+  /* Palette catégorielle (projets & axes transverses, validée daltonisme) */
+  --tk-series-1: #dd2a80;
+  --tk-series-2: #e5690c;
+  --tk-series-3: #0e9b8f;
+  --tk-series-4: #dca81c;
+  --tk-series-5: #7a40da;
+  --tk-series-6: #cc272e;
+  --tk-series-7: #0977cb;
+  --tk-series-8: #278733;
+
+  /* Statuts — fixes, jamais thématisés, toujours avec icône + libellé */
+  --tk-status-good: #0ca30c;
+  --tk-status-warning: #fab219;
+  --tk-status-serious: #ec835a;
+  --tk-status-critical: #d03b3b;
+
+  /* Formes */
+  --tk-radius-sm: 6px;
+  --tk-radius: 8px;
+  --tk-radius-lg: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --tk-bg: #181818;
+    --tk-titlebar: #181818;
+    --tk-surface: #1f1f1f;
+    --tk-surface-2: #262626;
+    --tk-surface-3: #2e2e2e;
+    --tk-border: #2b2b2b;
+    --tk-border-strong: #3c3c3c;
+    --tk-text: #e6e6e6;
+    --tk-text-2: #b4b4b4;
+    --tk-text-muted: #8f8f8f;
+    --tk-shadow: rgb(0 0 0 / 0.45);
+
+    --tk-pink: #ff5fa2;
+    --tk-orange: #ff8a3d;
+    --tk-violet: #b392ff;
+    --tk-teal: #2dd4c4;
+    --tk-gold: #ffc24d;
+    --tk-glow: rgb(255 95 162 / 0.2);
+
+    --tk-gradient-sunset: linear-gradient(100deg, #ffb347 0%, #ff3d8b 52%, #a970ff 100%);
+    --tk-gradient-action: linear-gradient(100deg, #ff5fa2 0%, #ff8a3d 100%);
+    --tk-on-action: #1a0b14;
+
+    --tk-series-1: #e8428c;
+    --tk-series-2: #e26b1b;
+    --tk-series-3: #10a89b;
+    --tk-series-4: #bb8d0d;
+    --tk-series-5: #8c5ee8;
+    --tk-series-6: #d33a3c;
+    --tk-series-7: #2f8adc;
+    --tk-series-8: #409d48;
+  }
+}

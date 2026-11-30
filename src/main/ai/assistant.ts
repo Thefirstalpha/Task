@@ -1,0 +1,368 @@
+import { z } from 'zod'
+import type {
+  AiChatMessage,
+  AiChatOperation,
+  AiChatPageContext,
+  AiChatPlan,
+} from '@shared/ai/model'
+import { isValidIsoDate } from '@shared/dates'
+import { EVENT_TYPES, TASK_PRIORITIES } from '@shared/workspace/model'
+import { extractJsonObject, type AnalysisContext } from './proposal'
+
+export interface ActiveProjectChatDetail {
+  id: string
+  name: string
+  code: string | null
+  description: string
+  docs: Array<{ title: string; bodyMarkdown: string }>
+  recentEvents: Array<{ occurredAt: string; eventType: string; title: string; content: string }>
+  notes: Array<{ title: string; bodyMarkdown: string }>
+  tasks?: Array<{
+    id: string
+    title: string
+    columnStatus: string
+    priority: string
+    dueDate: string | null
+    waitingOn: string | null
+    description: string
+  }>
+}
+
+export const CHAT_SYSTEM_PROMPT = `Tu es l'assistant conversationnel intégré d'une application de gestion de projets et de tâches (à la manière d'un agent IA latéral).
+Tu échanges avec l'utilisateur au fil d'une discussion multi-tours : tu peux réfléchir avec lui, recommander des outils/approches, répondre à ses questions sur le projet actif, poser des questions de clarification, ou proposer des actions concrètes dans ses projets/tâches/notes.
+Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour ni bloc Markdown :
+{
+  "summary": "Ta réponse conversationnelle complète en français (analyse, recommandations, questions ou résumé du plan d'actions)",
+  "operations": [
+    {"kind": "add_project_event", "project_id": "<id projet>", "event_type": "email|teams|meeting|decision|milestone|update", "occurred_at": "AAAA-MM-JJ", "title": "...", "content": "..."},
+    {"kind": "complete_task", "task_id": "<id tâche ouverte>"},
+    {"kind": "create_task", "project_id": "<id projet ou null>", "title": "...", "description": "...", "priority": "low|medium|high|urgent", "due_date": "AAAA-MM-JJ ou null"},
+    {"kind": "create_note", "project_id": "<id projet ou null>", "title": "...", "body_markdown": "..."}
+  ]
+}
+Règles strictes :
+- N'utilise QUE les project_id et task_id présents dans <contexte>.
+- Si <contexte_page> indique un projet actif (projet_actif_id), appuie-toi sur <projet_actif_detail> (description, documentation, notes, événements) pour répondre avec précision, et rattache par défaut les actions créées à ce projet actif (sauf mention contraire).
+- Si l'utilisateur pose une question ouverte, demande ton avis ou veut discuter/brainstormer (ex. choix d'outils, architecture, priorisation), réponds de manière structurée et utile dans "summary" avec "operations": [].
+- Si la demande d'action est ambiguë ou manque de détails importants, laisse "operations": [] et pose 1 à 3 questions ciblées dans "summary".
+- Dès qu'une action est demandée avec assez de détails (ou après réponse de l'utilisateur), réponds dans "summary" et propose les opérations dans "operations".`
+
+export function buildChatActionPrompt(
+  message: string,
+  context: AnalysisContext,
+  pageContext?: AiChatPageContext,
+  history?: AiChatMessage[],
+  activeProjectDetail?: ActiveProjectChatDetail | null,
+  globalDocsSummary?: Array<{
+    projectName: string
+    pages: Array<{ title: string; bodyMarkdown: string }>
+  }>,
+): { system: string; user: string } {
+  const activeProject = pageContext?.projectId
+    ? context.projects.find((p) => p.id === pageContext.projectId)
+    : undefined
+
+  const contextJson = JSON.stringify({
+    projets: context.projects.map((p) => ({
+      id: p.id,
+      nom: p.name,
+      code: p.code,
+      alias: p.aliases,
+    })),
+    taches_ouvertes: context.openTasks.map((t) => ({
+      id: t.id,
+      titre: t.title,
+      statut: t.columnStatus ?? 'todo',
+      priorite: t.priority ?? 'medium',
+      echeance: t.dueDate ?? null,
+      en_attente_de: t.waitingOn ?? null,
+      description: t.description ? t.description.slice(0, 300) : '',
+      projet: t.projectName,
+    })),
+  })
+  const pageContextJson = pageContext
+    ? `\n<contexte_page>${JSON.stringify({
+        route: pageContext.route,
+        projet_actif_id: activeProject?.id ?? null,
+        projet_actif_nom: activeProject?.name ?? null,
+        note_id: pageContext.noteId ?? null,
+        source_id: pageContext.sourceId ?? null,
+      })}</contexte_page>`
+    : ''
+  const activeProjectBlock = activeProjectDetail
+    ? `\n<projet_actif_detail>${JSON.stringify({
+        nom: activeProjectDetail.name,
+        code: activeProjectDetail.code,
+        description: activeProjectDetail.description,
+        taches: (activeProjectDetail.tasks ?? []).slice(0, 60).map((t) => ({
+          id: t.id,
+          titre: t.title,
+          statut: t.columnStatus,
+          priorite: t.priority,
+          echeance: t.dueDate,
+          en_attente_de: t.waitingOn,
+          description: t.description.slice(0, 400),
+        })),
+        documentation: activeProjectDetail.docs.slice(0, 30).map((d) => ({
+          titre: d.title,
+          contenu: d.bodyMarkdown.slice(0, 4000),
+        })),
+        evenements_recents: activeProjectDetail.recentEvents.slice(0, 20).map((e) => ({
+          date: e.occurredAt,
+          type: e.eventType,
+          titre: e.title,
+          contenu: e.content.slice(0, 600),
+        })),
+        notes: activeProjectDetail.notes.slice(0, 15).map((n) => ({
+          titre: n.title,
+          contenu: n.bodyMarkdown.slice(0, 1500),
+        })),
+      })}</projet_actif_detail>`
+    : ''
+  const globalDocsBlock =
+    !activeProjectDetail && globalDocsSummary && globalDocsSummary.length > 0
+      ? `\n<documentations_projets>${JSON.stringify(
+          globalDocsSummary.map((item) => ({
+            projet: item.projectName,
+            pages: item.pages.slice(0, 10).map((p) => ({
+              titre: p.title,
+              contenu: p.bodyMarkdown.slice(0, 1500),
+            })),
+          })),
+        )}</documentations_projets>`
+      : ''
+  const historyBlock =
+    history && history.length > 0
+      ? `\n<historique_conversation>${JSON.stringify(history)}</historique_conversation>`
+      : ''
+  return {
+    system: CHAT_SYSTEM_PROMPT,
+    user: `Date du jour : ${context.today}\n<contexte>${contextJson}</contexte>${pageContextJson}${activeProjectBlock}${globalDocsBlock}${historyBlock}\nDemande : ${message}`,
+  }
+}
+
+const shortText = (max: number) =>
+  z
+    .string()
+    .catch('')
+    .transform((v) => v.trim().slice(0, max))
+
+const rawOpSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('add_project_event'),
+    project_id: z.string().catch(''),
+    event_type: z.enum(EVENT_TYPES).catch('update'),
+    occurred_at: z.string().nullable().optional().catch(null),
+    title: shortText(200),
+    content: shortText(20_000),
+  }),
+  z.object({
+    kind: z.literal('complete_task'),
+    task_id: z.string().catch(''),
+  }),
+  z.object({
+    kind: z.literal('create_task'),
+    project_id: z.string().nullable().optional().catch(null),
+    title: shortText(200),
+    description: shortText(5_000),
+    priority: z.enum(TASK_PRIORITIES).catch('medium'),
+    due_date: z.string().nullable().optional().catch(null),
+  }),
+  z.object({
+    kind: z.literal('create_note'),
+    project_id: z.string().nullable().optional().catch(null),
+    title: shortText(200),
+    body_markdown: shortText(200_000),
+  }),
+])
+
+const rawChatOutputSchema = z.object({
+  summary: shortText(8_000),
+  operations: z.array(z.unknown()).catch([]),
+})
+
+/** Valide et rapproche un plan d'actions IA contre les IDs réels de projets et tâches. */
+export function resolveChatPlan(
+  raw: unknown,
+  context: AnalysisContext,
+  meta: { model: string; generatedAt: string },
+): AiChatPlan | null {
+  const parsed = rawChatOutputSchema.safeParse(raw)
+  if (!parsed.success) return null
+
+  const projectIds = new Set(context.projects.map((p) => p.id))
+  const taskIds = new Set(context.openTasks.map((t) => t.id))
+  const operations: AiChatOperation[] = []
+
+  for (const candidate of parsed.data.operations.slice(0, 20)) {
+    const op = rawOpSchema.safeParse(candidate)
+    if (!op.success) continue
+    const data = op.data
+
+    if (data.kind === 'add_project_event') {
+      if (!projectIds.has(data.project_id) || !data.title) continue
+      const occurredAt =
+        data.occurred_at && isValidIsoDate(data.occurred_at) ? data.occurred_at : context.today
+      operations.push({
+        kind: 'add_project_event',
+        projectId: data.project_id,
+        eventType: data.event_type,
+        occurredAt,
+        title: data.title,
+        content: data.content,
+      })
+    } else if (data.kind === 'complete_task') {
+      if (!taskIds.has(data.task_id)) continue
+      operations.push({ kind: 'complete_task', taskId: data.task_id })
+    } else if (data.kind === 'create_task') {
+      if (!data.title) continue
+      const projectId = data.project_id && projectIds.has(data.project_id) ? data.project_id : null
+      const dueDate = data.due_date && isValidIsoDate(data.due_date) ? data.due_date : null
+      operations.push({
+        kind: 'create_task',
+        projectId,
+        title: data.title,
+        description: data.description,
+        priority: data.priority,
+        dueDate,
+      })
+    } else {
+      if (!data.title) continue
+      const projectId = data.project_id && projectIds.has(data.project_id) ? data.project_id : null
+      operations.push({
+        kind: 'create_note',
+        projectId,
+        title: data.title,
+        bodyMarkdown: data.body_markdown,
+      })
+    }
+  }
+
+  if (operations.length === 0 && !parsed.data.summary) return null
+  return {
+    model: meta.model,
+    generatedAt: meta.generatedAt,
+    summary: parsed.data.summary || `${operations.length} action(s) proposée(s).`,
+    operations,
+  }
+}
+
+function unescapeJsonStringFragment(raw: string): string {
+  return raw
+    .replace(/\\n/g, '\n')
+    .replace(/\\r/g, '\r')
+    .replace(/\\t/g, '\t')
+    .replace(/\\"/g, '"')
+    .replace(/\\\\/g, '\\')
+    .trim()
+}
+
+/**
+ * Parse la réponse brute du modèle pour la discussion IA :
+ * 1) JSON strict via `extractJsonObject` + `resolveChatPlan`
+ * 2) Réparation des sauts de ligne littéraux dans un JSON quasi-valide
+ * 3) Extraction de secours du champ `"summary"` si le JSON reste malformé
+ * 4) Sinon texte/Markdown conversationnel direct (`operations: []`)
+ */
+export function parseChatModelOutput(
+  answer: string,
+  context: AnalysisContext,
+  meta: { model: string; generatedAt: string },
+): AiChatPlan | null {
+  const trimmed = answer.trim()
+  if (!trimmed) return null
+
+  const direct = resolveChatPlan(extractJsonObject(trimmed), context, meta)
+  if (direct && (direct.summary || direct.operations.length > 0)) {
+    return direct
+  }
+
+  // Répare les retours à la ligne / tabulations littéraux dans le JSON renvoyé par certains LLM.
+  const sanitized = trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/\t/g, '\\t')
+  const repaired = resolveChatPlan(extractJsonObject(sanitized), context, meta)
+  if (repaired && (repaired.summary || repaired.operations.length > 0)) {
+    return repaired
+  }
+
+  // Si le texte ressemble à du JSON cassé contenant "summary": "...", on extrait le texte lisible.
+  if (trimmed.startsWith('{') && trimmed.includes('"summary"')) {
+    const match = /"summary"\s*:\s*"((?:\\.|[^"\\])*)"/.exec(trimmed)
+    if (match?.[1]) {
+      return {
+        model: meta.model,
+        generatedAt: meta.generatedAt,
+        summary: unescapeJsonStringFragment(match[1]),
+        operations: [],
+      }
+    }
+  }
+
+  return {
+    model: meta.model,
+    generatedAt: meta.generatedAt,
+    summary: trimmed,
+    operations: [],
+  }
+}
+
+export interface BriefingContextInput {
+  today: string
+  pendingInboxCount: number
+  openTasks: {
+    id: string
+    title: string
+    status: string
+    priority: string
+    dueDate: string | null
+    waitingOn: string
+    projectName: string | null
+  }[]
+  activeProjects: { name: string; openTaskCount: number }[]
+}
+
+const BRIEFING_SYSTEM_PROMPT = `Tu es l'assistant personnel d'un chef de projet.
+Rédige un briefing quotidien synthétique, actionnable et direct en français (Markdown avec ### Priorités du jour, ### Relances & points d'attention, ### Projets actifs).
+Réponds UNIQUEMENT en JSON valide :
+{
+  "summary_markdown": "### Priorités du jour\\n- ...\\n\\n### Relances & points d'attention\\n- ...",
+  "highlighted_task_ids": ["<id des 1 à 5 tâches les plus urgentes>"]
+}`
+
+export function buildDailyBriefingPrompt(input: BriefingContextInput): {
+  system: string
+  user: string
+} {
+  return {
+    system: BRIEFING_SYSTEM_PROMPT,
+    user: JSON.stringify({
+      date: input.today,
+      sources_a_classer: input.pendingInboxCount,
+      projets_actifs: input.activeProjects.slice(0, 20),
+      taches_ouvertes: input.openTasks.slice(0, 60),
+    }),
+  }
+}
+
+const rawBriefingSchema = z.object({
+  summary_markdown: shortText(40_000),
+  highlighted_task_ids: z.array(z.string()).catch([]),
+})
+
+export function resolveDailyBriefing(
+  raw: unknown,
+  knownTaskIds: ReadonlySet<string>,
+): { summaryMarkdown: string; highlightedTaskIds: string[] } | null {
+  const parsed = rawBriefingSchema.safeParse(raw)
+  if (!parsed.success || !parsed.data.summary_markdown) return null
+  const highlightedTaskIds = [
+    ...new Set(parsed.data.highlighted_task_ids.filter((id) => knownTaskIds.has(id))),
+  ].slice(0, 10)
+  return {
+    summaryMarkdown: parsed.data.summary_markdown,
+    highlightedTaskIds,
+  }
+}

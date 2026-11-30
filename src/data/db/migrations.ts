@@ -1,0 +1,65 @@
+import type { Db } from './connection'
+import { SCHEMA_V1 } from './schema-v1'
+import { SCHEMA_V2 } from './schema-v2'
+import { SCHEMA_V3 } from './schema-v3'
+import { SCHEMA_V4 } from './schema-v4'
+import { SCHEMA_V5 } from './schema-v5'
+
+export interface Migration {
+  version: number
+  name: string
+  up: string
+  rebuildForeignKeys?: boolean
+}
+
+export const MIGRATIONS: readonly Migration[] = [
+  { version: 1, name: 'socle projets, transverses, notes, événements et tâches', up: SCHEMA_V1 },
+  {
+    version: 2,
+    name: 'sources ingérées, pièces jointes locales et traçabilité source des événements',
+    up: SCHEMA_V2,
+  },
+  { version: 3, name: 'propositions d’analyse IA en attente de validation', up: SCHEMA_V3 },
+  { version: 4, name: 'briefing quotidien IA et recherche plein texte FTS5', up: SCHEMA_V4 },
+  {
+    version: 5,
+    name: 'documentation structurée par projet et propositions IA associées',
+    up: SCHEMA_V5,
+  },
+]
+
+export const LATEST_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0
+
+export class SchemaTooNewError extends Error {
+  constructor(readonly found: number) {
+    super(`Version de schéma ${found} inconnue`)
+    this.name = 'SchemaTooNewError'
+  }
+}
+
+export function schemaVersion(db: Db): number {
+  const version: unknown = db.pragma('user_version', { simple: true })
+  return typeof version === 'number' ? version : 0
+}
+
+export function migrate(
+  db: Db,
+  migrations: readonly Migration[] = MIGRATIONS,
+): { from: number; to: number } {
+  migrations.forEach((migration, index) => {
+    if (migration.version !== index + 1) throw new Error('Migrations non contiguës')
+  })
+  const latest = migrations.at(-1)?.version ?? 0
+  const from = schemaVersion(db)
+  if (from > latest) throw new SchemaTooNewError(from)
+  const pending = migrations.filter((migration) => migration.version > from)
+  if (pending.length === 0) return { from, to: from }
+
+  for (const migration of pending) {
+    db.transaction(() => {
+      db.exec(migration.up)
+      db.pragma(`user_version = ${migration.version}`)
+    }).immediate()
+  }
+  return { from, to: latest }
+}

@@ -1,0 +1,112 @@
+# Journal des décisions d'architecture
+
+Chaque décision structurante est consignée ici avec son contexte, le choix retenu et ses conséquences. Une décision actée ne s'efface pas : si elle change, une nouvelle ADR la remplace.
+
+---
+
+### ADR-001 — Socle Electron + React + TypeScript
+
+- **Statut** : acceptée (cadrage initial).
+- **Contexte** : besoin explicite d'une application de bureau en ElectronJS avec React, devant intégrer du glisser-déposer système (e-mails Outlook, fichiers), un stockage local fiable et une interface riche (notes, tableau Planner, timeline de projet).
+- **Décision** : architecture Electron avec React et TypeScript strict (alignée sur l'outillage de Fluxo : `electron-vite`, Tailwind CSS 4, `zod`).
+- **Conséquences** : isolation stricte obligatoire entre renderer et process main, car l'application manipulera du contenu externe (e-mails, HTML Teams).
+
+### ADR-002 — Identité visuelle « Vice Sunset » reprise de Fluxo
+
+- **Statut** : acceptée (cadrage initial).
+- **Contexte** : demande explicite de reprendre le même thème de couleur que Fluxo.
+- **Décision** : réutiliser la palette « Vice Sunset » (neutres `#f8f8f8` / `#ffffff` en clair et `#181818` / `#1f1f1f` en sombre, accents rose/orange/violet/lagon, dégradés sunset/action, typographie `Inter Variable` + `Bebas Neue`, contrastes WCAG AA) documentée dans [système de design](../design/systeme-de-design.md). Le préfixe des tokens CSS est `--tk-*`.
+- **Conséquences** : même coque façon éditeur de code, polices embarquées localement, pilotage du thème via `nativeTheme.themeSource` pour éviter tout flash au démarrage.
+
+### ADR-003 — Sécurité par isolation des processus (modèle Fluxo)
+
+- **Statut** : acceptée (cadrage initial).
+- **Contexte** : ingestion d'e-mails Outlook et de copier-coller externes pouvant contenir du HTML/script malveillant ou des données confidentielles d'entreprise.
+- **Décision** : adopter dès M0 le modèle d'isolation de Fluxo : renderer sandboxé sans Node.js, protocole privé `app://task/`, CSP stricte, preload minimal typé (`window.task`), validation `zod` côté main, assainissement des contenus avant rendu.
+- **Conséquences** : aucun accès réseau ou disque direct depuis React ; toute lecture de fichier ou appel IA passe par le process main.
+
+### ADR-004 — Ingestion en deux temps : découpage multi-sujets + file de validation humaine
+
+- **Statut** : acceptée (cadrage initial).
+- **Contexte** : un même e-mail ou une note de réunion peut traiter de plusieurs projets et sujets transverses ; une erreur de classement automatique polluerait l'historique d'un mauvais projet.
+- **Décision** : l'IA produit une proposition structurée (découpage en N fragments, projet existant ou nouveau projet, entrées d'historique datées, tâches) placée dans une **file de validation** avant intégration définitive.
+- **Conséquences** : la source mère (`SourceItem`) est modélisée séparément des fragments validés (`IngestionItem` → `ProjectEvent` / `Task`), garantissant la traçabilité et le droit à l'erreur.
+
+---
+
+### ADR-005 — Identité Task, usage privé sous Windows et chaîne d'approvisionnement stricte
+
+- **Statut** : acceptée (2026-11-25).
+- **Contexte** : réponses aux questions Q1 et Q2.
+- **Décision** : le nom officiel est **Task** (`appId` local dédié) ; le projet est un outil **personnel privé** ciblant **Windows** en priorité (pas de boilerplate de dépôt open source public ni de packaging multi-OS requis en v1). La politique stricte de chaîne d'approvisionnement npm de Fluxo est adoptée dans [`.npmrc`](../../.npmrc) (`npm >= 12`, `strict-allow-scripts=true`, `min-release-age=7`, `save-exact=true`).
+- **Conséquences** : packaging concentré sur Windows (`nsis` / portable), installation de paquets maîtrisée et reproductible.
+
+### ADR-006 — Base locale SQLCipher déverrouillée par la session Windows (`safeStorage`)
+
+- **Statut** : acceptée (2026-11-25).
+- **Contexte** : réponse à Q2 sur la protection des e-mails et notes professionnelles au repos sur Windows.
+- **Décision** : utiliser **SQLite3 Multiple Ciphers (SQLCipher)** dans un `utilityProcess` dédié. La clé aléatoire de 256 bits est enveloppée via `electron.safeStorage` (DPAPI Windows), de sorte que la base se déverrouille automatiquement dans la session Windows de l'utilisateur sans demander de mot de passe à chaque ouverture.
+- **Conséquences** : protection au repos contre une copie brute du fichier `.sqlite` hors session Windows, tout en préservant un démarrage instantané.
+
+### ADR-007 — Ingestion universelle (Outlook, collage multi-formats, PDF, images) avec repli manuel
+
+- **Statut** : acceptée (2026-11-25).
+- **Contexte** : réponse à Q3. L'utilisateur souhaite glisser depuis Outlook Windows ou copier-coller depuis Teams/n'importe quelle app du texte, des documents, des PDF et des images, tout en pouvant classer manuellement si l'IA échoue ou hésite.
+- **Décision** : offrir une zone de dépôt et un raccourci `Ctrl+V` universels capables d'accepter `.msg`, `.eml`, texte/HTML, PDF, documents bureautiques et images (presse-papiers ou fichiers), traités dans un module isolé `src/ingestion/`. Toute source peut être classée et découpée **manuellement** sans dépendre de l'IA.
+- **Conséquences** : le modèle `SourceItem` intègre `SourceAttachment` dès le design ; l'interface d'ingestion prévoit toujours l'édition manuelle du projet, du titre et des tâches.
+
+### ADR-008 — IA d'entreprise configurable (`token` ou `apiKeyHelper`) avec validation systématique
+
+- **Statut** : acceptée (2026-11-25).
+- **Contexte** : réponse à Q4. En contexte professionnel, l'accès IA passe par l'infrastructure fournie par l'entreprise (token API ou `apiKeyHelper` pour Claude) et toute décision automatique doit être confirmée par l'utilisateur.
+- **Décision** : intégrer un menu Paramètres permettant de sélectionner le fournisseur IA et le mode d'authentification (**clé/token chiffré par `safeStorage`** OU **commande `apiKeyHelper` exécutée exclusivement côté `main`** avec timeout et sans journalisation du jeton). Aucune action IA (création, classement, split, clôture) n'est validée sans confirmation explicite de l'utilisateur.
+- **Conséquences** : pas de clé IA en clair sur disque ni dans le renderer ; abstraction `AiProvider` côté `main`.
+
+### ADR-009 — Modèle unifié Projets / Transverses autonomes, Kanban + Liste, Éditeur Riche ↔ Markdown
+
+- **Statut** : acceptée (2026-11-25).
+- **Contexte** : réponse à Q5 sur l'organisation du travail, l'éditeur de notes et l'historique.
+- **Décision** :
+  1. **Transverses** : `Task.project_id` et `Note.project_id` sont **optionnels** (tâches/notes autonomes hors projet, ex. _« répondre à Yannick »_), tandis que `TransverseTopic` permet de lier un thème transverse (ex. _« Sécurité »_) à travers plusieurs projets.
+  2. **Rapprochement des réponses** : l'IA détecte les actions attendues de l'utilisateur dans les notes/mails et propose lors de l'ingestion d'un mail de réponse de mettre à jour le projet et de marquer les tâches liées comme terminées.
+  3. **Planification** : vue **Kanban** (triable par priorité, date, importance) + **vue liste globale**.
+  4. **Éditeur** : éditeur visuel riche au quotidien avec **bascule fluide vers/depuis le Markdown**.
+  5. **Historique de projet** : frise chronologique unifiée affichant événements datés (mails, Teams, réunions), notes de réunion et tâches terminées.
+- **Conséquences** : l'éditeur stocke un format canonique propre (Markdown CommonMark/GFM) pour garantir une bascule fidèle dans les deux sens sans perte de données.
+
+### ADR-010 — Bulle IA d'actions conversationnelles et briefing quotidien
+
+- **Statut** : acceptée (2026-11-25).
+- **Contexte** : besoins complémentaires exprimés le 2026-11-25.
+- **Décision** : ajouter deux capacités d'assistance quotidienne :
+  1. Une **bulle de chat IA** permettant de demander des actions en langage naturel (_« j'ai terminé ceci, note-le dans le projet et clôture la tâche »_), exécutées via des propositions d'opérations structurées validables par l'utilisateur.
+  2. Un **briefing quotidien IA** mis en cache (`DailyBriefing`) résumant les tâches du jour et les points d'attention.
+- **Conséquences** : intégrées au périmètre v1 dans les jalons M5 et M6.
+
+### ADR-011 — Conservation locale d'une copie des fichiers, PDF et images déposés
+
+- **Statut** : acceptée (2026-11-25).
+- **Contexte** : réponse à Q6 sur le traitement des pièces jointes, PDF, documents et captures d'écran ingérés.
+- **Décision** : conserver localement une copie des fichiers, PDF, `.msg`/`.eml` et images déposés ou collés dans un répertoire dédié géré par Task (sous `%APPDATA%/Task/attachments/`, adressés par empreinte SHA-256 pour déduplication et référencés par `SourceAttachment.storage_ref`). Des limites de taille et d'export sont prévues.
+- **Conséquences** : l'utilisateur peut rouvrir un PDF, zoomer sur une capture Teams ou reconsulter le fichier d'origine directement depuis l'historique d'un projet ; la sauvegarde complète (M1/M4) devra inclure ce répertoire en plus de la base SQLCipher.
+
+### ADR-012 — Authentification `apiKeyHelper` via `settings.json` Claude ou saisie personnalisée
+
+- **Statut** : acceptée (2026-11-25).
+- **Contexte** : réponse à Q7 sur le mode d'authentification d'entreprise pour Claude (`apiKeyHelper` exécutant une commande PowerShell, déclaré dans `%USERPROFILE%\.claude\settings.json`).
+- **Décision** : le menu de configuration IA prend en charge :
+  1. L'authentification par **token / clé API** (chiffrée via `safeStorage`).
+  2. L'authentification par **`apiKeyHelper` (commande PowerShell)** avec **les deux modes d'alimentation** :
+     - **Import / lecture explicite** du champ `apiKeyHelper` depuis `%USERPROFILE%\.claude\settings.json` (avec aperçu de la commande avant activation) ;
+     - **Saisie manuelle** d'une commande PowerShell personnalisée (et d'une éventuelle URL de base API) directement dans les Paramètres de Task.
+- **Conséquences** : zéro ressaisie pour l'utilisateur disposant déjà d'un environnement Claude configuré, tout en gardant la souplesse d'un réglage autonome ; exécution strictement cantonnée au process `main` ([Sécurité](securite.md)).
+
+## ADR-013 — Documentation structurée par projet (sommaire hiérarchique et propositions IA validées)
+
+- **Statut** : acceptée
+- **Contexte** : chaque projet accumule des tâches, des notes de réunion et des événements chronologiques, mais manquait d'un espace encyclopédique structuré (façon OneNote) pour capitaliser l'architecture, les décisions et la connaissance vivante du projet.
+- **Décision** :
+  - Ajout d'un onglet **Documentation** dans chaque fiche projet (`ProjectDocsView`, chargé paresseusement pour préserver le budget de bundle initial) composé d'un sommaire hiérarchique à gauche (`project_doc_page` avec `parent_id` et `position`) et d'un éditeur Riche ↔ Markdown (`RichMarkdownEditor`) à droite.
+  - Indexation plein texte FTS5 (`kind = 'doc'`) avec navigation directe vers `/projects/:id?tab=docs&docId=:docId` depuis `Ctrl+K`.
+  - L'IA propose des créations ou mises à jour de pages (`proposeProjectDocs` -> `project_doc_proposal`) à partir de la documentation existante, des tâches, des notes et des événements récents, mais **n'écrit jamais directement** : l'utilisateur coche et valide explicitement les opérations à appliquer. Le prompt système interdit explicitement de générer une page ou section résumant l'avancement des tâches (déjà couvert par l'onglet Tâches) afin de concentrer la documentation sur la connaissance durable du projet.
+- **Conséquences** : connaissance projet centralisée, traçable et maîtrisée par l'utilisateur sans dérive silencieuse de l'IA.

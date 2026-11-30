@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildChatActionPrompt,
+  parseChatModelOutput,
+  resolveChatPlan,
+  resolveDailyBriefing,
+} from './assistant'
+import type { AnalysisContext } from './proposal'
+
+const P1 = '019abcde-0000-7000-8000-000000000001'
+const T1 = '019abcde-0000-7000-8000-000000000002'
+
+const context: AnalysisContext = {
+  today: '2026-11-25',
+  projects: [{ id: P1, name: 'Migration IAM', code: 'IAM', aliases: [], description: '' }],
+  openTasks: [
+    {
+      id: T1,
+      title: 'Audit accès Marc',
+      projectName: 'Migration IAM',
+      columnStatus: 'in_progress',
+      priority: 'high',
+      dueDate: '2026-11-30',
+    },
+  ],
+  topics: [],
+}
+
+describe('assistant IA (bulle & briefing)', () => {
+  it('filtre les identifiants inconnus dans le plan d’actions', () => {
+    const plan = resolveChatPlan(
+      {
+        summary: 'Audit clôturé',
+        operations: [
+          {
+            kind: 'add_project_event',
+            project_id: P1,
+            event_type: 'meeting',
+            occurred_at: '2026-11-25',
+            title: 'Audit validé',
+            content: 'Validé avec Marc',
+          },
+          { kind: 'complete_task', task_id: T1 },
+          { kind: 'complete_task', task_id: '019abcde-0000-7000-8000-0000000000ff' },
+          {
+            kind: 'create_task',
+            project_id: 'inconnu',
+            title: 'Action transverse',
+            priority: 'high',
+            due_date: 'invalide',
+          },
+        ],
+      },
+      context,
+      { model: 'm1', generatedAt: '2026-11-25T10:00:00Z' },
+    )
+
+    expect(plan?.operations).toHaveLength(3)
+    expect(plan?.operations[0]).toMatchObject({ kind: 'add_project_event', projectId: P1 })
+    expect(plan?.operations[1]).toEqual({ kind: 'complete_task', taskId: T1 })
+    expect(plan?.operations[2]).toMatchObject({
+      kind: 'create_task',
+      projectId: null,
+      dueDate: null,
+    })
+  })
+
+  it('filtre les tâches mises en avant du briefing quotidien', () => {
+    const briefing = resolveDailyBriefing(
+      {
+        summary_markdown: '### Priorités du jour\n- Audit accès Marc',
+        highlighted_task_ids: [T1, 'inexistant'],
+      },
+      new Set([T1]),
+    )
+    expect(briefing).toEqual({
+      summaryMarkdown: '### Priorités du jour\n- Audit accès Marc',
+      highlightedTaskIds: [T1],
+    })
+  })
+
+  it('inclut le projet actif et l’historique dans le prompt de la bulle IA', () => {
+    const prompt = buildChatActionPrompt(
+      'Oui, priorité haute pour les deux',
+      context,
+      {
+        route: `/projects/${P1}`,
+        projectId: P1,
+      },
+      [
+        { role: 'user', content: 'enrichir le data model avec wifi et firewall' },
+        { role: 'assistant', content: 'Quelle priorité souhaites-tu pour ces tâches ?' },
+      ],
+      {
+        id: P1,
+        name: 'Migration IAM',
+        code: 'IAM',
+        description: 'Refonte identités et accès réseau',
+        docs: [{ title: 'Architecture', bodyMarkdown: 'WiFi 802.1X + Firewall.' }],
+        recentEvents: [],
+        notes: [],
+      },
+    )
+    expect(prompt.user).toContain('<contexte_page>')
+    expect(prompt.user).toContain(P1)
+    expect(prompt.user).toContain('Migration IAM')
+    expect(prompt.user).toContain('in_progress')
+    expect(prompt.user).toContain('<projet_actif_detail>')
+    expect(prompt.user).toContain('WiFi 802.1X + Firewall')
+    expect(prompt.user).toContain('<historique_conversation>')
+    expect(prompt.user).toContain('Quelle priorité souhaites-tu')
+  })
+
+  it('extrait proprement le texte même si le JSON du modèle contient des sauts de ligne littéraux', () => {
+    const rawWithLiteralNewline =
+      '{\n  "summary": "Voici les outils :\n1. **NetBox**\n2. **Prometheus**",\n  "operations": []\n}'
+    const plan = parseChatModelOutput(rawWithLiteralNewline, context, {
+      model: 'm1',
+      generatedAt: '2026-11-25T10:00:00Z',
+    })
+    expect(plan?.summary).toContain('Voici les outils')
+    expect(plan?.summary).not.toContain('"operations"')
+    expect(plan?.operations).toEqual([])
+  })
+})

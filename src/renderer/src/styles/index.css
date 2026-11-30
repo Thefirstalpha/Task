@@ -1,0 +1,190 @@
+@import 'tailwindcss';
+@import './tokens.css';
+@import './fonts.css';
+
+/* Les utilitaires Tailwind lisent les tokens : bg-surface, text-fg-2, border-border… */
+@theme inline {
+  --color-bg: var(--tk-bg);
+  --color-titlebar: var(--tk-titlebar);
+  --color-surface: var(--tk-surface);
+  --color-surface-2: var(--tk-surface-2);
+  --color-surface-3: var(--tk-surface-3);
+  --color-border: var(--tk-border);
+  --color-border-strong: var(--tk-border-strong);
+  --color-fg: var(--tk-text);
+  --color-fg-2: var(--tk-text-2);
+  --color-muted: var(--tk-text-muted);
+  --color-pink: var(--tk-pink);
+  --color-orange: var(--tk-orange);
+  --color-violet: var(--tk-violet);
+  --color-teal: var(--tk-teal);
+  --color-gold: var(--tk-gold);
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bebas Neue', 'Inter Variable', system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--tk-bg);
+    color: var(--tk-text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--tk-pink) 28%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--tk-teal);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--tk-text-muted) 35%, transparent);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* — Barre de titre intégrée (zone de déplacement de la fenêtre) — */
+  .tk-titlebar {
+    -webkit-app-region: drag;
+    height: 40px;
+    /* Windows : réserve la place des boutons natifs (Window Controls Overlay). */
+    padding-right: calc(
+      100vw - env(titlebar-area-width, calc(100vw - 140px)) - env(titlebar-area-x, 0px)
+    );
+  }
+  :root[data-platform='darwin'] .tk-titlebar {
+    padding-left: 84px;
+    padding-right: 12px;
+  }
+  .tk-no-drag {
+    -webkit-app-region: no-drag;
+  }
+
+  /* — Typographie d'affiche (titres) — */
+  .tk-display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    line-height: 1;
+  }
+  .tk-gradient-text {
+    background: var(--tk-gradient-sunset);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* — Cartes et cadres — */
+  .tk-card {
+    position: relative;
+    background: var(--tk-surface);
+    border: 1px solid var(--tk-border);
+    border-radius: var(--tk-radius-lg);
+    box-shadow: 0 1px 2px var(--tk-shadow);
+  }
+  .tk-card--accent::before {
+    content: '';
+    position: absolute;
+    inset: -1px -1px auto;
+    height: 2px;
+    border-radius: var(--tk-radius-lg) var(--tk-radius-lg) 0 0;
+    background: var(--tk-gradient-sunset);
+  }
+  .tk-frame {
+    border: 1px solid transparent;
+    background:
+      linear-gradient(var(--tk-surface), var(--tk-surface)) padding-box,
+      var(--tk-gradient-sunset) border-box;
+  }
+
+  /* — Boutons — */
+  .tk-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 32px;
+    padding: 0 0.875rem;
+    border-radius: var(--tk-radius);
+    font-weight: 600;
+    font-size: 13px;
+    white-space: nowrap;
+    transition:
+      filter 120ms ease,
+      background-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+  .tk-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .tk-btn--primary {
+    background: var(--tk-gradient-action);
+    color: var(--tk-on-action);
+  }
+  .tk-btn--primary:hover:not(:disabled) {
+    filter: brightness(1.06) saturate(1.05);
+    box-shadow: 0 0 0 4px var(--tk-glow);
+  }
+  .tk-btn--secondary {
+    color: var(--tk-text);
+    border: 1px solid transparent;
+    background:
+      linear-gradient(var(--tk-surface), var(--tk-surface)) padding-box,
+      var(--tk-gradient-sunset) border-box;
+  }
+  .tk-btn--secondary:hover:not(:disabled) {
+    background:
+      linear-gradient(var(--tk-surface-2), var(--tk-surface-2)) padding-box,
+      var(--tk-gradient-sunset) border-box;
+  }
+  .tk-btn--ghost {
+    color: var(--tk-text-2);
+  }
+  .tk-btn--ghost:hover:not(:disabled) {
+    background: var(--tk-surface-2);
+    color: var(--tk-text);
+  }
+  .tk-btn--icon {
+    width: 32px;
+    padding: 0;
+  }
+
+  .tk-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}

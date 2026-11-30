@@ -1,0 +1,487 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import type {
+  AiAnalyzeOutcome,
+  AiBriefingOutcome,
+  AiChatMessage,
+  AiChatPageContext,
+  AiChatPlanOutcome,
+  AiConfigPatch,
+  AiConfigView,
+  AiDocProposal,
+  AiDocProposalOutcome,
+  AiFailureReason,
+  AiProposal,
+  AiTestOutcome,
+  AiUpdateOutcome,
+  DetectedClaudeHelper,
+} from '@shared/ai/model'
+import { todayIsoDate } from '@shared/dates'
+import type {
+  ProjectSummary,
+  SourceItemSummary,
+  TaskSummary,
+  TransverseTopicSummary,
+  WorkspaceResult,
+} from '@shared/workspace/model'
+import { logger } from '../logger'
+import type { VaultManager } from '../vault/vault-manager'
+import {
+  buildChatActionPrompt,
+  buildDailyBriefingPrompt,
+  parseChatModelOutput,
+  resolveDailyBriefing,
+  type ActiveProjectChatDetail,
+} from './assistant'
+import { ApiKeyHelperError, readClaudeHelper, runApiKeyHelper } from './api-key-helper'
+import { AiClientError, callMessages } from './client'
+import type { AiConfigStore } from './config-store'
+import { buildProjectDocsPrompt, resolveProjectDocProposal } from './docs'
+import {
+  buildAnalysisPrompt,
+  extractJsonObject,
+  resolveProposal,
+  type AnalysisContext,
+} from './proposal'
+
+interface AiServiceDependencies {
+  config: AiConfigStore
+  vault: Pick<VaultManager, 'status' | 'workspace'>
+  /** Chemin du `settings.json` Claude (surchargeable pour les tests). */
+  claudeSettingsPath?: string
+}
+
+function unwrap<T>(result: WorkspaceResult<T>): T {
+  if (!result.ok)
+    throw new AiClientError(result.error === 'not-found' ? 'not-found' : 'vault-unavailable')
+  return result.value
+}
+
+/**
+ * Orchestration IA côté main : jamais d'appel sans configuration explicite et consentement
+ * (`enabled`), jamais d'écriture directe dans les données (la proposition attend la validation).
+ */
+export class AiService {
+  private readonly config: AiConfigStore
+  private readonly vault: AiServiceDependencies['vault']
+  private readonly claudeSettingsPath: string
+
+  constructor({ config, vault, claudeSettingsPath }: AiServiceDependencies) {
+    this.config = config
+    this.vault = vault
+    this.claudeSettingsPath = claudeSettingsPath ?? join(homedir(), '.claude', 'settings.json')
+  }
+
+  getConfig(): AiConfigView {
+    return this.config.view()
+  }
+
+  updateConfig(patch: AiConfigPatch): Promise<AiUpdateOutcome> {
+    return this.config.update(patch)
+  }
+
+  detectClaudeHelper(): Promise<DetectedClaudeHelper> {
+    return readClaudeHelper(this.claudeSettingsPath)
+  }
+
+  private async resolveCredential(view: AiConfigView): Promise<string> {
+    const secrets = this.config.secrets()
+    if (view.authMode === 'token') {
+      if (!secrets.token) throw new AiClientError('not-configured')
+      return secrets.token
+    }
+    try {
+      return await runApiKeyHelper(secrets.helperCommand)
+    } catch (error) {
+      if (error instanceof ApiKeyHelperError && error.kind === 'empty-command') {
+        throw new AiClientError('not-configured')
+      }
+      logger.warn('Échec de l’exécution de apiKeyHelper (sortie non journalisée).')
+      throw new AiClientError('helper-failed')
+    }
+  }
+
+  private checkReady(): AiConfigView {
+    const view = this.config.view()
+    if (!view.enabled) throw new AiClientError('disabled')
+    if (!view.ready) throw new AiClientError('not-configured')
+    return view
+  }
+
+  private static failureOf(error: unknown): { reason: AiFailureReason; detail?: string } {
+    if (error instanceof AiClientError) {
+      return error.detail
+        ? { reason: error.reason, detail: error.detail }
+        : { reason: error.reason }
+    }
+    logger.error('Erreur inattendue du service IA', error)
+    return { reason: 'provider-error' }
+  }
+
+  async testConnection(): Promise<AiTestOutcome> {
+    try {
+      const view = this.checkReady()
+      logger.info(
+        `[IA] Test de connexion (${view.provider} · ${view.model} · mode ${view.authMode})…`,
+      )
+      const credential = await this.resolveCredential(view)
+      await callMessages({
+        provider: view.provider,
+        authMode: view.authMode,
+        baseUrl: view.baseUrl,
+        model: view.model,
+        credential,
+        system: 'Réponds uniquement par le mot : ok',
+        user: 'ping',
+        maxTokens: 16,
+        timeoutMs: 30_000,
+      })
+      logger.info(`[IA] Connexion réussie (${view.provider} · ${view.model}).`)
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, ...AiService.failureOf(error) }
+    }
+  }
+
+  private async buildContext(): Promise<AnalysisContext> {
+    const [projects, tasks, topics] = await Promise.all([
+      this.vault.workspace('projectsList', { includeArchived: false }),
+      this.vault.workspace('tasksList', { includeDone: false }),
+      this.vault.workspace('topicsList', { includeArchived: false }),
+    ])
+    const projectList: ProjectSummary[] = unwrap(projects).filter(
+      (project) => project.status === 'active' || project.status === 'paused',
+    )
+    const taskList: TaskSummary[] = unwrap(tasks)
+    const topicList: TransverseTopicSummary[] = unwrap(topics)
+    const projectNames = new Map(projectList.map((project) => [project.id, project.name]))
+    return {
+      today: todayIsoDate(),
+      projects: projectList.map((project) => ({
+        id: project.id,
+        name: project.name,
+        code: project.code,
+        aliases: project.aliases,
+        description: project.description,
+      })),
+      openTasks: taskList.map((task) => ({
+        id: task.id,
+        title: task.title,
+        projectName: task.projectId ? (projectNames.get(task.projectId) ?? null) : null,
+        columnStatus: task.columnStatus,
+        priority: task.priority,
+        dueDate: task.dueDate,
+        waitingOn: task.waitingOn,
+        description: task.description,
+      })),
+      topics: topicList.map((topic) => ({ id: topic.id, name: topic.name })),
+    }
+  }
+
+  /**
+   * Analyse une source déjà ingérée et enregistre la proposition (à valider). Seul le texte est
+   * transmis (les images ne sont pas envoyées) : contenu de la source, projets, tâches ouvertes.
+   */
+  async analyzeSource(sourceId: string): Promise<AiAnalyzeOutcome> {
+    try {
+      if (this.vault.status().state !== 'ready') throw new AiClientError('vault-unavailable')
+      const view = this.checkReady()
+      const source: SourceItemSummary = unwrap(
+        await this.vault.workspace('sourceGet', { id: sourceId }),
+      )
+      const attachmentText = source.attachments
+        .map((attachment) => attachment.extractedText)
+        .filter((value) => value.trim() !== '')
+        .join('\n\n')
+      const rawText = [source.rawText, attachmentText].filter((v) => v.trim() !== '').join('\n\n')
+      if (!rawText.trim() && !source.title.trim()) throw new AiClientError('empty-source')
+
+      const context = await this.buildContext()
+      const prompts = buildAnalysisPrompt({ ...source, rawText }, context)
+      const credential = await this.resolveCredential(view)
+      const answer = await callMessages({
+        provider: view.provider,
+        authMode: view.authMode,
+        baseUrl: view.baseUrl,
+        model: view.model,
+        credential,
+        system: prompts.system,
+        user: prompts.user,
+        maxTokens: 4096,
+        jsonMode: true,
+      })
+
+      const proposal: AiProposal | null = resolveProposal(
+        extractJsonObject(answer),
+        context,
+        { occurredAt: source.occurredAt },
+        { model: view.model, generatedAt: new Date().toISOString() },
+      )
+      if (!proposal) throw new AiClientError('invalid-output')
+
+      unwrap(await this.vault.workspace('sourceAnalysisSave', { sourceId, proposal }))
+      logger.info(`[IA] Analyse terminée (${view.provider} · ${proposal.splits.length} sujet(s)).`)
+      return { ok: true, splitCount: proposal.splits.length }
+    } catch (error) {
+      return { ok: false, ...AiService.failureOf(error) }
+    }
+  }
+
+  /** Génère un plan d'actions validable ou une réponse conversationnelle (bulle/panneau IA). */
+  async planChatAction(
+    message: string,
+    pageContext?: AiChatPageContext,
+    history?: AiChatMessage[],
+  ): Promise<AiChatPlanOutcome> {
+    try {
+      if (this.vault.status().state !== 'ready') throw new AiClientError('vault-unavailable')
+      const view = this.checkReady()
+      const context = await this.buildContext()
+      let activeProjectDetail: ActiveProjectChatDetail | null = null
+      let globalDocsSummary: Array<{
+        projectName: string
+        pages: Array<{ title: string; bodyMarkdown: string }>
+      }> = []
+      if (pageContext?.projectId) {
+        const projectId = pageContext.projectId
+        const [projRes, docsRes, eventsRes, notesRes, projectTasksRes] = await Promise.all([
+          this.vault.workspace('projectGet', { id: projectId }),
+          this.vault.workspace('projectDocsList', { projectId }),
+          this.vault.workspace('projectEventsList', { projectId }),
+          this.vault.workspace('notesList', { projectId }),
+          this.vault.workspace('tasksList', { projectId, includeDone: true }),
+        ])
+        if (projRes.ok) {
+          activeProjectDetail = {
+            id: projRes.value.id,
+            name: projRes.value.name,
+            code: projRes.value.code,
+            description: projRes.value.description,
+            docs: docsRes.ok
+              ? docsRes.value.map((d) => ({ title: d.title, bodyMarkdown: d.bodyMarkdown }))
+              : [],
+            recentEvents: eventsRes.ok
+              ? eventsRes.value.map((e) => ({
+                  occurredAt: e.occurredAt,
+                  eventType: e.eventType,
+                  title: e.title,
+                  content: e.content,
+                }))
+              : [],
+            notes: notesRes.ok
+              ? notesRes.value.map((n) => ({ title: n.title, bodyMarkdown: n.bodyMarkdown }))
+              : [],
+            tasks: projectTasksRes.ok
+              ? projectTasksRes.value.map((t) => ({
+                  id: t.id,
+                  title: t.title,
+                  columnStatus: t.columnStatus,
+                  priority: t.priority,
+                  dueDate: t.dueDate,
+                  waitingOn: t.waitingOn,
+                  description: t.description,
+                }))
+              : [],
+          }
+        }
+      } else {
+        const docResults = await Promise.all(
+          context.projects.slice(0, 15).map(async (proj) => {
+            const res = await this.vault.workspace('projectDocsList', { projectId: proj.id })
+            return res.ok && res.value.length > 0
+              ? {
+                  projectName: proj.name,
+                  pages: res.value.map((d) => ({ title: d.title, bodyMarkdown: d.bodyMarkdown })),
+                }
+              : null
+          }),
+        )
+        globalDocsSummary = docResults.filter(
+          (item): item is NonNullable<typeof item> => item !== null,
+        )
+      }
+      const prompts = buildChatActionPrompt(
+        message,
+        context,
+        pageContext,
+        history,
+        activeProjectDetail,
+        globalDocsSummary,
+      )
+      const credential = await this.resolveCredential(view)
+      const answer = await callMessages({
+        provider: view.provider,
+        authMode: view.authMode,
+        baseUrl: view.baseUrl,
+        model: view.model,
+        credential,
+        system: prompts.system,
+        user: prompts.user,
+        maxTokens: 4096,
+        jsonMode: true,
+      })
+      const meta = {
+        model: view.model,
+        generatedAt: new Date().toISOString(),
+      }
+      const plan = parseChatModelOutput(answer, context, meta)
+      if (!plan) throw new AiClientError('invalid-output')
+      logger.info(`[IA] Réponse assistant générée (${plan.operations.length} opération(s)).`)
+      return { ok: true, plan }
+    } catch (error) {
+      return { ok: false, ...AiService.failureOf(error) }
+    }
+  }
+
+  /** Retourne le briefing quotidien en cache ou le génère avec le modèle configuré. */
+  async generateDailyBriefing(force = false): Promise<AiBriefingOutcome> {
+    try {
+      if (this.vault.status().state !== 'ready') throw new AiClientError('vault-unavailable')
+      const today = todayIsoDate()
+      if (!force) {
+        const cached = unwrap(await this.vault.workspace('briefingGet', { date: today }))
+        if (cached) return { ok: true, briefing: cached }
+      }
+
+      const view = this.checkReady()
+      const [overviewRes, projectsRes, tasksRes] = await Promise.all([
+        this.vault.workspace('workspaceOverview', {}),
+        this.vault.workspace('projectsList', { includeArchived: false }),
+        this.vault.workspace('tasksList', { includeDone: false }),
+      ])
+      const overview = unwrap(overviewRes)
+      const projects = unwrap(projectsRes).filter((p) => p.status === 'active')
+      const openTasks = unwrap(tasksRes)
+      const projectNames = new Map(projects.map((p) => [p.id, p.name]))
+
+      const prompts = buildDailyBriefingPrompt({
+        today,
+        pendingInboxCount: overview.pendingInboxCount,
+        activeProjects: projects.map((p) => ({ name: p.name, openTaskCount: p.openTaskCount })),
+        openTasks: openTasks.map((t) => ({
+          id: t.id,
+          title: t.title,
+          status: t.columnStatus,
+          priority: t.priority,
+          dueDate: t.dueDate,
+          waitingOn: t.waitingOn,
+          projectName: t.projectId ? (projectNames.get(t.projectId) ?? null) : null,
+        })),
+      })
+
+      const credential = await this.resolveCredential(view)
+      const answer = await callMessages({
+        provider: view.provider,
+        authMode: view.authMode,
+        baseUrl: view.baseUrl,
+        model: view.model,
+        credential,
+        system: prompts.system,
+        user: prompts.user,
+        maxTokens: 2048,
+        jsonMode: true,
+      })
+
+      const knownIds = new Set(openTasks.map((t) => t.id))
+      const resolved = resolveDailyBriefing(extractJsonObject(answer), knownIds)
+      if (!resolved) throw new AiClientError('invalid-output')
+
+      const saved = unwrap(
+        await this.vault.workspace('briefingSave', {
+          briefingDate: today,
+          summaryMarkdown: resolved.summaryMarkdown,
+          highlightedTaskIds: resolved.highlightedTaskIds,
+          model: view.model,
+        }),
+      )
+      logger.info(`[IA] Briefing quotidien généré (${view.provider} · ${today}).`)
+      return { ok: true, briefing: saved }
+    } catch (error) {
+      return { ok: false, ...AiService.failureOf(error) }
+    }
+  }
+
+  async proposeProjectDocs(projectId: string, triggerHint?: string): Promise<AiDocProposalOutcome> {
+    try {
+      const view = this.checkReady()
+      const [projectRes, docsRes, eventsRes, tasksRes, notesRes] = await Promise.all([
+        this.vault.workspace('projectGet', { id: projectId }),
+        this.vault.workspace('projectDocsList', { projectId }),
+        this.vault.workspace('projectEventsList', { projectId }),
+        this.vault.workspace('tasksList', { projectId, includeDone: true }),
+        this.vault.workspace('notesList', { projectId }),
+      ])
+
+      const project = unwrap(projectRes)
+      const existingPages = unwrap(docsRes)
+      const recentEvents = unwrap(eventsRes)
+      const tasks = unwrap(tasksRes)
+      const notes = unwrap(notesRes)
+
+      const prompts = buildProjectDocsPrompt({
+        project: {
+          id: project.id,
+          name: project.name,
+          code: project.code,
+          description: project.description,
+          status: project.status,
+        },
+        existingPages: existingPages.map((p) => ({
+          id: p.id,
+          parentId: p.parentId,
+          title: p.title,
+          bodyMarkdown: p.bodyMarkdown,
+        })),
+        recentEvents: recentEvents.map((e) => ({
+          occurredAt: e.occurredAt,
+          eventType: e.eventType,
+          title: e.title,
+          content: e.content,
+        })),
+        tasks: tasks.map((t) => ({
+          title: t.title,
+          columnStatus: t.columnStatus,
+          priority: t.priority,
+          dueDate: t.dueDate,
+        })),
+        notes: notes.map((n) => ({
+          title: n.title,
+          bodyMarkdown: n.bodyMarkdown,
+        })),
+        triggerHint,
+      })
+
+      const credential = await this.resolveCredential(view)
+      const answer = await callMessages({
+        provider: view.provider,
+        authMode: view.authMode,
+        baseUrl: view.baseUrl,
+        model: view.model,
+        credential,
+        system: prompts.system,
+        user: prompts.user,
+        maxTokens: 4096,
+        jsonMode: true,
+      })
+
+      const knownPageIds = new Set(existingPages.map((p) => p.id))
+      const resolved = resolveProjectDocProposal(extractJsonObject(answer), knownPageIds)
+      if (!resolved) throw new AiClientError('invalid-output')
+
+      const proposal: AiDocProposal = {
+        model: view.model,
+        generatedAt: new Date().toISOString(),
+        summary: resolved.summary,
+        operations: resolved.operations,
+      }
+
+      unwrap(await this.vault.workspace('projectDocProposalSave', { projectId, proposal }))
+      logger.info(
+        `[IA] Proposition de documentation générée pour ${project.name} (${proposal.operations.length} opération(s)).`,
+      )
+      return { ok: true, proposal }
+    } catch (error) {
+      return { ok: false, ...AiService.failureOf(error) }
+    }
+  }
+}

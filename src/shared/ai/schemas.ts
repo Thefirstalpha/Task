@@ -1,0 +1,141 @@
+import { z } from 'zod'
+import { isValidIsoDate } from '../dates'
+import { EVENT_TYPES, TASK_PRIORITIES } from '../workspace/model'
+import { UUID_PATTERN } from '../uuid'
+import { AI_AUTH_MODES, AI_HELPER_SOURCES, AI_LIMITS, AI_PROVIDERS } from './model'
+
+const idSchema = z.string().regex(UUID_PATTERN)
+const isoDateSchema = z.string().refine(isValidIsoDate)
+
+export const aiConfigPatchSchema = z.strictObject({
+  enabled: z.boolean().optional(),
+  provider: z.enum(AI_PROVIDERS).optional(),
+  baseUrl: z.string().trim().max(300).optional(),
+  model: z.string().trim().min(1).max(100).optional(),
+  authMode: z.enum(AI_AUTH_MODES).optional(),
+  token: z.string().max(4000).optional(),
+  helperCommand: z.string().max(4000).optional(),
+  helperSource: z.enum(AI_HELPER_SOURCES).optional(),
+})
+
+export const aiAnalyzeInputSchema = z.strictObject({ sourceId: idSchema })
+
+export const aiChatContextSchema = z.strictObject({
+  route: z.string().trim().min(1).max(200),
+  projectId: idSchema.optional(),
+  noteId: idSchema.optional(),
+  sourceId: idSchema.optional(),
+})
+
+export const aiChatMessageSchema = z.strictObject({
+  role: z.enum(['user', 'assistant']),
+  content: z.string().trim().min(1).max(4_000),
+})
+
+export const aiChatPromptSchema = z.strictObject({
+  message: z.string().trim().min(1).max(4_000),
+  history: z.array(aiChatMessageSchema).max(20).optional(),
+  context: aiChatContextSchema.optional(),
+})
+
+export const aiBriefingGenerateSchema = z.strictObject({
+  force: z.boolean().optional(),
+})
+
+export const aiProjectDocsPromptSchema = z.strictObject({
+  projectId: idSchema,
+  triggerHint: z.string().trim().max(500).optional(),
+})
+
+export const aiDocPageOperationSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('create_page'),
+    title: z.string().trim().min(1).max(200),
+    parentId: idSchema.nullable(),
+    bodyMarkdown: z.string().max(200_000),
+    reason: z.string().max(600),
+  }),
+  z.strictObject({
+    kind: z.literal('update_page'),
+    pageId: idSchema,
+    title: z.string().trim().min(1).max(200),
+    bodyMarkdown: z.string().max(200_000),
+    reason: z.string().max(600),
+  }),
+])
+
+export const aiDocProposalSchema = z.strictObject({
+  model: z.string().max(100),
+  generatedAt: z.string().max(40),
+  summary: z.string().max(1_000),
+  operations: z.array(aiDocPageOperationSchema).max(15),
+})
+
+export const aiChatOperationSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('add_project_event'),
+    projectId: idSchema,
+    eventType: z.enum(EVENT_TYPES),
+    occurredAt: isoDateSchema,
+    title: z.string().trim().min(1).max(200),
+    content: z.string().max(20_000),
+  }),
+  z.strictObject({
+    kind: z.literal('complete_task'),
+    taskId: idSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('create_task'),
+    projectId: idSchema.nullable(),
+    title: z.string().trim().min(1).max(200),
+    description: z.string().max(5_000),
+    priority: z.enum(TASK_PRIORITIES),
+    dueDate: isoDateSchema.nullable(),
+  }),
+  z.strictObject({
+    kind: z.literal('create_note'),
+    projectId: idSchema.nullable(),
+    title: z.string().trim().min(1).max(200),
+    bodyMarkdown: z.string().max(200_000),
+  }),
+])
+
+export const aiProposalSchema = z.strictObject({
+  model: z.string().max(100),
+  generatedAt: z.string().max(40),
+  splits: z
+    .array(
+      z.strictObject({
+        title: z.string().trim().min(1).max(200),
+        rawExcerpt: z.string().max(4_000),
+        summary: z.string().max(20_000),
+        eventType: z.enum(EVENT_TYPES),
+        occurredAt: isoDateSchema,
+        reason: z.string().max(600),
+        target: z.discriminatedUnion('kind', [
+          z.strictObject({ kind: z.literal('project'), projectId: idSchema }),
+          z.strictObject({
+            kind: z.literal('new_project'),
+            name: z.string().trim().min(1).max(120),
+            description: z.string().max(2_000),
+            aliases: z.array(z.string().trim().min(1).max(80)).max(30),
+          }),
+          z.strictObject({ kind: z.literal('transverse') }),
+        ]),
+        topicIds: z.array(idSchema).max(30),
+        tasks: z
+          .array(
+            z.strictObject({
+              title: z.string().trim().min(1).max(200),
+              description: z.string().max(5_000),
+              priority: z.enum(TASK_PRIORITIES),
+              dueDate: isoDateSchema.nullable(),
+            }),
+          )
+          .max(AI_LIMITS.maxTasksPerSplit),
+        closeTaskIds: z.array(idSchema).max(50),
+      }),
+    )
+    .min(1)
+    .max(AI_LIMITS.maxSplits),
+})

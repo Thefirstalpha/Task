@@ -1,0 +1,79 @@
+# Catalogue des fonctionnalités
+
+Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identifiant stable réutilisé dans les plans de jalons.
+
+- **Origine** : `Besoin` (exprimé par l'utilisateur) · `Proposition` (suggestion complémentaire) · `Socle` (prérequis technique / sécurité).
+- **Statut** : ✅ fait · 🟡 en cours / partiel · ⬜ à faire · 💭 à l'étude.
+
+## A. Interface & expérience utilisateur
+
+| ID  | Fonctionnalité                                                                                    | Origine     | Jalon cible | Statut |
+| --- | ------------------------------------------------------------------------------------------------- | ----------- | ----------- | ------ |
+| A01 | Coque Electron façon éditeur de code : barre de titre intégrée, barre latérale, barre d'état      | Besoin      | M0          | ✅     |
+| A02 | Thème « Vice Sunset » repris de Fluxo : clair / sombre / système appliqué sans flash au démarrage | Besoin      | M0          | ✅     |
+| A03 | Polices embarquées (`Inter Variable`, `Bebas Neue`), composants de base, accessibilité WCAG AA    | Socle       | M0          | ✅     |
+| A04 | Zone de dépôt universelle (drag & drop global + collage `Ctrl+V` sur toute l'application)         | Besoin      | M4          | ✅     |
+| A05 | Capture rapide (raccourci clavier pour note à chaud ou collage immédiat)                          | Proposition | M2          | 💭     |
+| A06 | Palette de commandes (`Ctrl+K`) et raccourcis clavier                                             | Proposition | M6          | ✅     |
+
+## B. Socle local, sécurité & chiffrement Windows
+
+| ID  | Fonctionnalité                                                                                      | Origine | Jalon cible | Statut |
+| --- | --------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
+| B01 | Isolation Electron stricte (`sandbox`, `contextIsolation`, protocole privé `app://`, CSP)           | Socle   | M0          | ✅     |
+| B02 | Base SQLite chiffrée (SQLCipher) déverrouillée automatiquement via session Windows (`safeStorage`)  | Besoin  | M1          | ✅     |
+| B03 | Sauvegardes locales et export complet (JSON / Markdown)                                             | Socle   | M1          | ✅     |
+| B04 | Assainissement strict des contenus HTML (Outlook, Teams) et isolation des parseurs PDF/documents    | Socle   | M4          | ✅     |
+| B05 | Politique stricte chaîne d'approvisionnement (`.npmrc`, `allowScripts`, délai 7 j) et logs expurgés | Besoin  | M0          | ✅     |
+
+## C. Projets, transverses & historique
+
+| ID  | Fonctionnalité                                                                                        | Origine | Jalon cible | Statut |
+| --- | ----------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
+| C01 | Gestion des projets : création, alias/mots-clés (aide au classement IA), statut, couleur              | Besoin  | M1          | ✅     |
+| C02 | Axes / étiquettes transverses multi-projets (ex. « Sécurité ») + tâches/notes autonomes sans projet   | Besoin  | M1          | ✅     |
+| C03 | Historique chronologique unifié par projet : événements validés + notes de réunion + tâches finies    | Besoin  | M2          | ✅     |
+| C04 | Filtrage de l'historique par type (mail, Teams, réunion, note, tâche achevée), date ou axe transverse | Besoin  | M2          | ✅     |
+| C05 | Vues transverses : consulter toutes les tâches/notes hors projet ou filtrées par un axe transverse    | Besoin  | M2 / M3     | ✅     |
+| C06 | Remontée directe vers la source d'origine (texte, métadonnées, pièce jointe) depuis l'historique      | Besoin  | M2 / M4     | ✅     |
+
+## D. Notes & comptes-rendus de réunion
+
+| ID  | Fonctionnalité                                                                                   | Origine | Jalon cible | Statut |
+| --- | ------------------------------------------------------------------------------------------------ | ------- | ----------- | ------ |
+| D01 | Éditeur de notes visuel fluide (type OneNote/Notion) avec bascule facile vers/depuis le Markdown | Besoin  | M2          | ✅     |
+| D02 | Horodatage métier (date de la réunion) et participants / interlocuteurs                          | Besoin  | M2          | ✅     |
+| D03 | Conversion de lignes/cases de note en tâches et extraction IA des actions attendues de moi       | Besoin  | M2 / M5     | ✅     |
+
+## E. Planification & tâches (façon Teams / Planner)
+
+| ID  | Fonctionnalité                                                                                                 | Origine     | Jalon cible | Statut |
+| --- | -------------------------------------------------------------------------------------------------------------- | ----------- | ----------- | ------ |
+| E01 | Vue **Kanban** par colonnes/statuts, avec tri par priorité, date d'échéance, importance, projet                | Besoin      | M3          | ✅     |
+| E02 | **Vue liste globale** regroupant toutes les tâches (projets + tâches transverses autonomes)                    | Besoin      | M3          | ✅     |
+| E03 | Propriétés d'une tâche : titre, description, projet (optionnel), axes transverses, priorité, échéance, origine | Besoin      | M3          | ✅     |
+| E04 | Sous-tâches / checklist dans une tâche                                                                         | Proposition | M3          | ✅     |
+
+## F. Ingestion universelle & moteur IA
+
+| ID  | Fonctionnalité                                                                                                                                      | Origine     | Jalon cible | Statut |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ----------- | ------ |
+| F01 | Glisser-déposer Outlook Windows (`.msg`, `.eml`, drop direct) et collage universel (`Ctrl+V`)                                                       | Besoin      | M4          | ✅     |
+| F02 | Support multi-formats au collage/dépôt : texte brut/riche, documents (`.docx`, `.txt`, `.md`), PDF, images (avec copie locale conservée)            | Besoin      | M4          | ✅     |
+| F03 | Saisie / classement **manuel complet** si détection impossible ou si l'utilisateur préfère trier lui-même                                           | Besoin      | M4          | ✅     |
+| F04 | Menu de configuration IA : sélection fournisseur + auth par **token/clé API** OU **`apiKeyHelper` PowerShell** (`settings.json` ou commande saisie) | Besoin      | M5          | ✅     |
+| F05 | Découpage IA multi-sujets (split), match projet existant / proposition nouveau projet / transverse                                                  | Besoin      | M5          | ✅     |
+| F06 | Détection IA des **actions attendues de moi** → proposition d'ajout dans les tâches à faire                                                         | Besoin      | M5          | ✅     |
+| F07 | Rapprochement des **e-mails de réponse** : mise à jour de l'historique projet + clôture de tâches liées                                             | Besoin      | M5          | ✅     |
+| F08 | **File de validation humaine obligatoire** avant toute création/modification proposée par l'IA                                                      | Besoin      | M5          | ✅     |
+| F09 | Déduplication des sources déjà ingérées                                                                                                             | Proposition | M4          | ✅     |
+
+## G. Assistant quotidien, bulle IA & recherche
+
+| ID  | Fonctionnalité                                                                                                              | Origine | Jalon cible | Statut |
+| --- | --------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
+| G01 | **Bulle / chat IA** pour automatiser des actions (ex. clôturer une tâche + noter l'avancement du projet) après confirmation | Besoin  | M5 / M6     | ✅     |
+| G02 | **Briefing / résumé quotidien IA** : tâches du jour, échéances, points d'attention et relances                              | Besoin  | M6          | ✅     |
+| G03 | Recherche plein texte (SQLite FTS5) sur projets, historiques, notes, tâches et sources                                      | Besoin  | M6          | ✅     |
+| G04 | Documentation structurée par projet façon OneNote (sommaire hiérarchique, éditeur Riche/Markdown, propositions IA validées) | Besoin  | M6+         | ✅     |
+| G04 | Documentation structurée par projet façon OneNote (sommaire hiérarchique, éditeur Riche/Markdown, propositions IA validées) | Besoin  | M6+         | ✅     |
