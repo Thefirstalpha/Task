@@ -17,6 +17,7 @@ import {
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link, useLocation, useParams, useSearch } from 'wouter'
 import { formatIsoDateFr, todayIsoDate } from '@shared/dates'
+import { markdownToPlainText } from '@shared/markdown-blocks'
 import type {
   EventType,
   ProjectEventSummary,
@@ -24,6 +25,7 @@ import type {
   TaskPriority,
   TransverseTopicSummary,
 } from '@shared/workspace/model'
+import { MarkdownView } from '../../components/MarkdownView'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -355,7 +357,7 @@ export default function ProjectDetailPage() {
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-fg">{note.title}</p>
                       <p className="mt-0.5 line-clamp-1 text-xs text-muted">
-                        {note.bodyMarkdown || 'Note vide'}
+                        {markdownToPlainText(note.bodyMarkdown) || 'Note vide'}
                       </p>
                     </div>
                     {note.meetingDate ? (
@@ -610,9 +612,9 @@ function TimelineItem({
           </div>
           <h3 className="mt-1 text-sm font-semibold text-fg">{note.title}</h3>
           {note.bodyMarkdown ? (
-            <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap text-xs text-fg-2">
-              {note.bodyMarkdown}
-            </p>
+            <div className="mt-1.5 max-h-24 overflow-hidden">
+              <MarkdownView content={note.bodyMarkdown} />
+            </div>
           ) : null}
         </div>
       </li>

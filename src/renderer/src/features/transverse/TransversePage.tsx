@@ -1,6 +1,7 @@
 import { CheckCircle2, Circle, FileText, FolderKanban, Plus, Tag, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'wouter'
+import { markdownToPlainText } from '@shared/markdown-blocks'
 import type { TaskPriority } from '@shared/workspace/model'
 import { PALETTE } from '@shared/workspace/palette'
 import { Badge } from '../../components/ui/Badge'
@@ -206,7 +207,7 @@ export default function TransversePage() {
                   <Link href="/notes" className="block hover:text-pink">
                     <p className="text-sm font-medium text-fg">{note.title}</p>
                     <p className="mt-0.5 line-clamp-1 text-xs text-muted">
-                      {note.bodyMarkdown || 'Note vide'}
+                      {markdownToPlainText(note.bodyMarkdown) || 'Note vide'}
                     </p>
                   </Link>
                 </li>

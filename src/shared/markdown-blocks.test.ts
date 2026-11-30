@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  markdownToPlainText,
   parseInlineRuns,
   parseMarkdownToBlocks,
   plainTextFromInline,
@@ -53,5 +54,11 @@ describe('markdown-blocks', () => {
       { kind: 'italic', value: 'Paul' },
     ])
     expect(plainTextFromInline('Relancer **Marc** sur `IAM`')).toBe('Relancer Marc sur IAM')
+    expect(markdownToPlainText('## Contexte\n\nRevue **PRA** avec `Marc`.\n\n- Point 1')).toBe(
+      'Contexte · Revue PRA avec Marc. · Point 1',
+    )
+    expect(markdownToPlainText('## Contexte\n\nRevue **PRA** avec `Marc`.\n\n- Point 1')).toBe(
+      'Contexte · Revue PRA avec Marc. · Point 1',
+    )
   })
 })

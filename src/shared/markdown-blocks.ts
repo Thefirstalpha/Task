@@ -215,3 +215,15 @@ export function plainTextFromInline(text: string): string {
     .replace(/`([^`]+)`/g, '$1')
     .trim()
 }
+
+/** Convertit un document Markdown en aperçu texte brut lisible (sans marqueurs `#`, `**`, `-`, etc.). */
+export function markdownToPlainText(markdown: string): string {
+  if (!markdown.trim()) return ''
+  const parts: string[] = []
+  for (const block of parseMarkdownToBlocks(markdown)) {
+    if (block.type === 'divider') continue
+    const text = plainTextFromInline(block.text)
+    if (text) parts.push(text)
+  }
+  return parts.join(' · ')
+}
