@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildChatActionPrompt,
   parseChatModelOutput,
+  parseChatToolCalls,
   resolveChatPlan,
   resolveDailyBriefing,
 } from './assistant'
@@ -169,5 +170,44 @@ describe('assistant IA (bulle & briefing)', () => {
         bodyMarkdown: '## Vue globale\n\nContenu mis à jour.',
       },
     ])
+  })
+
+  it('extrait les appels d’outils en lecture seule et filtre les project_id inconnus', () => {
+    const calls = parseChatToolCalls(
+      JSON.stringify({
+        summary: 'Je consulte le projet…',
+        tool_calls: [
+          { tool: 'get_project_details', project_id: P1 },
+          { tool: 'get_project_details', project_id: '01950000-0000-7000-8000-999999999999' },
+          { tool: 'search_workspace', query: 'NetBox' },
+          { tool: 'list_standalone_notes' },
+        ],
+        operations: [],
+      }),
+      context,
+    )
+    expect(calls).toEqual([
+      { tool: 'get_project_details', projectId: P1 },
+      { tool: 'search_workspace', query: 'NetBox' },
+      { tool: 'list_standalone_notes' },
+    ])
+
+    const prompt = buildChatActionPrompt(
+      'Résume le projet',
+      context,
+      undefined,
+      undefined,
+      null,
+      undefined,
+      [
+        {
+          tool: 'get_project_details',
+          input: { project_id: P1 },
+          result: { name: 'Migration IAM' },
+        },
+      ],
+    )
+    expect(prompt.user).toContain('<resultats_outils>')
+    expect(prompt.user).toContain('Migration IAM')
   })
 })

@@ -30,8 +30,11 @@ import {
   buildChatActionPrompt,
   buildDailyBriefingPrompt,
   parseChatModelOutput,
+  parseChatToolCalls,
   resolveDailyBriefing,
   type ActiveProjectChatDetail,
+  type AiChatToolCall,
+  type AiChatToolResult,
 } from './assistant'
 import { ApiKeyHelperError, readClaudeHelper, runApiKeyHelper } from './api-key-helper'
 import { AiClientError, callMessages } from './client'
@@ -245,52 +248,7 @@ export class AiService {
       }> = []
       const knownDocPageIds = new Set<string>()
       if (pageContext?.projectId) {
-        const projectId = pageContext.projectId
-        const [projRes, docsRes, eventsRes, notesRes, projectTasksRes] = await Promise.all([
-          this.vault.workspace('projectGet', { id: projectId }),
-          this.vault.workspace('projectDocsList', { projectId }),
-          this.vault.workspace('projectEventsList', { projectId }),
-          this.vault.workspace('notesList', { projectId }),
-          this.vault.workspace('tasksList', { projectId, includeDone: true }),
-        ])
-        if (projRes.ok) {
-          const docPages = docsRes.ok ? docsRes.value : []
-          for (const d of docPages) knownDocPageIds.add(d.id)
-          activeProjectDetail = {
-            id: projRes.value.id,
-            name: projRes.value.name,
-            code: projRes.value.code,
-            description: projRes.value.description,
-            docs: docPages.map((d) => ({
-              id: d.id,
-              parentId: d.parentId,
-              title: d.title,
-              bodyMarkdown: d.bodyMarkdown,
-            })),
-            recentEvents: eventsRes.ok
-              ? eventsRes.value.map((e) => ({
-                  occurredAt: e.occurredAt,
-                  eventType: e.eventType,
-                  title: e.title,
-                  content: e.content,
-                }))
-              : [],
-            notes: notesRes.ok
-              ? notesRes.value.map((n) => ({ title: n.title, bodyMarkdown: n.bodyMarkdown }))
-              : [],
-            tasks: projectTasksRes.ok
-              ? projectTasksRes.value.map((t) => ({
-                  id: t.id,
-                  title: t.title,
-                  columnStatus: t.columnStatus,
-                  priority: t.priority,
-                  dueDate: t.dueDate,
-                  waitingOn: t.waitingOn,
-                  description: t.description,
-                }))
-              : [],
-          }
-        }
+        activeProjectDetail = await this.loadProjectDetail(pageContext.projectId, knownDocPageIds)
       } else {
         const docResults = await Promise.all(
           context.projects.slice(0, 15).map(async (proj) => {
@@ -313,6 +271,7 @@ export class AiService {
           (item): item is NonNullable<typeof item> => item !== null,
         )
       }
+      const credential = await this.resolveCredential(view)
       const prompts = buildChatActionPrompt(
         message,
         context,
@@ -321,8 +280,7 @@ export class AiService {
         activeProjectDetail,
         globalDocsSummary,
       )
-      const credential = await this.resolveCredential(view)
-      const answer = await callMessages({
+      let answer = await callMessages({
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,
@@ -333,6 +291,33 @@ export class AiService {
         maxTokens: 4096,
         jsonMode: true,
       })
+
+      const toolCalls = parseChatToolCalls(answer, context)
+      if (toolCalls.length > 0) {
+        logger.info(`[IA] Exécution de ${toolCalls.length} outil(s) assistant…`)
+        const toolResults = await this.runChatTools(toolCalls, knownDocPageIds)
+        const followUp = buildChatActionPrompt(
+          message,
+          context,
+          pageContext,
+          history,
+          activeProjectDetail,
+          globalDocsSummary,
+          toolResults,
+        )
+        answer = await callMessages({
+          provider: view.provider,
+          authMode: view.authMode,
+          baseUrl: view.baseUrl,
+          model: view.model,
+          credential,
+          system: followUp.system,
+          user: followUp.user,
+          maxTokens: 4096,
+          jsonMode: true,
+        })
+      }
+
       const meta = {
         model: view.model,
         generatedAt: new Date().toISOString(),
@@ -344,6 +329,94 @@ export class AiService {
     } catch (error) {
       return { ok: false, ...AiService.failureOf(error) }
     }
+  }
+
+  private async loadProjectDetail(
+    projectId: string,
+    knownDocPageIds: Set<string>,
+  ): Promise<ActiveProjectChatDetail | null> {
+    const [projRes, docsRes, eventsRes, notesRes, projectTasksRes] = await Promise.all([
+      this.vault.workspace('projectGet', { id: projectId }),
+      this.vault.workspace('projectDocsList', { projectId }),
+      this.vault.workspace('projectEventsList', { projectId }),
+      this.vault.workspace('notesList', { projectId }),
+      this.vault.workspace('tasksList', { projectId, includeDone: true }),
+    ])
+    if (!projRes.ok) return null
+    const docPages = docsRes.ok ? docsRes.value : []
+    for (const d of docPages) knownDocPageIds.add(d.id)
+    return {
+      id: projRes.value.id,
+      name: projRes.value.name,
+      code: projRes.value.code,
+      description: projRes.value.description,
+      docs: docPages.map((d) => ({
+        id: d.id,
+        parentId: d.parentId,
+        title: d.title,
+        bodyMarkdown: d.bodyMarkdown,
+      })),
+      recentEvents: eventsRes.ok
+        ? eventsRes.value.map((e) => ({
+            occurredAt: e.occurredAt,
+            eventType: e.eventType,
+            title: e.title,
+            content: e.content,
+          }))
+        : [],
+      notes: notesRes.ok
+        ? notesRes.value.map((n) => ({ title: n.title, bodyMarkdown: n.bodyMarkdown }))
+        : [],
+      tasks: projectTasksRes.ok
+        ? projectTasksRes.value.map((t) => ({
+            id: t.id,
+            title: t.title,
+            columnStatus: t.columnStatus,
+            priority: t.priority,
+            dueDate: t.dueDate,
+            waitingOn: t.waitingOn,
+            description: t.description,
+          }))
+        : [],
+    }
+  }
+
+  private async runChatTools(
+    calls: AiChatToolCall[],
+    knownDocPageIds: Set<string>,
+  ): Promise<AiChatToolResult[]> {
+    return Promise.all(
+      calls.map(async (call): Promise<AiChatToolResult> => {
+        if (call.tool === 'get_project_details') {
+          const detail = await this.loadProjectDetail(call.projectId, knownDocPageIds)
+          return {
+            tool: call.tool,
+            input: { project_id: call.projectId },
+            result: detail,
+          }
+        }
+        if (call.tool === 'search_workspace') {
+          const res = await this.vault.workspace('workspaceSearch', { query: call.query })
+          return {
+            tool: call.tool,
+            input: { query: call.query },
+            result: res.ok ? res.value.slice(0, 20) : [],
+          }
+        }
+        const res = await this.vault.workspace('notesList', { projectId: null })
+        return {
+          tool: call.tool,
+          input: {},
+          result: res.ok
+            ? res.value.slice(0, 20).map((n) => ({
+                id: n.id,
+                title: n.title,
+                bodyMarkdown: n.bodyMarkdown.slice(0, 1500),
+              }))
+            : [],
+        }
+      }),
+    )
   }
 
   /** Retourne le briefing quotidien en cache ou le génère avec le modèle configuré. */

@@ -28,11 +28,27 @@ export interface ActiveProjectChatDetail {
   }>
 }
 
+export type AiChatToolCall =
+  | { tool: 'get_project_details'; projectId: string }
+  | { tool: 'search_workspace'; query: string }
+  | { tool: 'list_standalone_notes' }
+
+export interface AiChatToolResult {
+  tool: string
+  input: Record<string, unknown>
+  result: unknown
+}
+
 export const CHAT_SYSTEM_PROMPT = `Tu es l'assistant conversationnel intégré d'une application de gestion de projets et de tâches (à la manière d'un agent IA latéral).
-Tu échanges avec l'utilisateur au fil d'une discussion multi-tours : tu peux réfléchir avec lui, recommander des outils/approches, répondre à ses questions sur le projet actif, poser des questions de clarification, ou proposer des actions concrètes dans ses projets/tâches/notes.
+Tu échanges avec l'utilisateur au fil d'une discussion multi-tours : tu peux réfléchir avec lui, recommander des outils/approches, répondre à ses questions sur ses projets, poser des questions de clarification, ou proposer des actions concrètes dans ses projets/tâches/notes/documentations.
 Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour ni bloc Markdown :
 {
   "summary": "Ta réponse conversationnelle complète en français (analyse, recommandations, questions ou résumé du plan d'actions)",
+  "tool_calls": [
+    {"tool": "get_project_details", "project_id": "<id projet>"},
+    {"tool": "search_workspace", "query": "<mots-clés>"},
+    {"tool": "list_standalone_notes"}
+  ],
   "operations": [
     {"kind": "add_project_event", "project_id": "<id projet>", "event_type": "email|teams|meeting|decision|milestone|update", "occurred_at": "AAAA-MM-JJ", "title": "...", "content": "..."},
     {"kind": "complete_task", "task_id": "<id tâche ouverte>"},
@@ -43,8 +59,10 @@ Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour ni bloc Markd
   ]
 }
 Règles strictes :
-- N'utilise QUE les project_id, task_id et page_id présents dans <contexte>, <projet_actif_detail> ou <documentations_projets>.
+- N'utilise QUE les project_id, task_id et page_id présents dans <contexte>, <projet_actif_detail>, <documentations_projets> ou <resultats_outils>.
 - Si <contexte_page> indique un projet actif (projet_actif_id), appuie-toi sur <projet_actif_detail> (description, documentation, notes, événements) pour répondre avec précision, et rattache par défaut les actions créées à ce projet actif (sauf mention contraire).
+- Si l'utilisateur te demande des détails sur un projet qui n'est pas le projet actif (notes, historique, tâches terminées, documentation complète) ou cherche une information précise, appelle les outils nécessaires via "tool_calls" (1 à 3 appels max) avec "operations": [] et un court "summary" d'attente ; tu recevras ensuite <resultats_outils> pour répondre avec précision.
+- Dès que tu as les informations nécessaires (ou si <resultats_outils> est déjà fourni), laisse "tool_calls" absent ou vide.
 - Si l'utilisateur pose une question ouverte, demande ton avis ou veut discuter/brainstormer (ex. choix d'outils, architecture, priorisation), réponds de manière structurée et utile dans "summary" avec "operations": [].
 - Si la demande d'action est ambiguë ou manque de détails importants, laisse "operations": [] et pose 1 à 3 questions ciblées dans "summary".
 - Dès qu'une action est demandée avec assez de détails (ou après réponse de l'utilisateur), réponds dans "summary" et propose les opérations dans "operations".`
@@ -60,6 +78,7 @@ export function buildChatActionPrompt(
     projectName: string
     pages: Array<{ id?: string; parentId?: string | null; title: string; bodyMarkdown: string }>
   }>,
+  toolResults?: AiChatToolResult[],
 ): { system: string; user: string } {
   const activeProject = pageContext?.projectId
     ? context.projects.find((p) => p.id === pageContext.projectId)
@@ -143,9 +162,13 @@ export function buildChatActionPrompt(
     history && history.length > 0
       ? `\n<historique_conversation>${JSON.stringify(history)}</historique_conversation>`
       : ''
+  const toolResultsBlock =
+    toolResults && toolResults.length > 0
+      ? `\n<resultats_outils>${JSON.stringify(toolResults)}</resultats_outils>`
+      : ''
   return {
     system: CHAT_SYSTEM_PROMPT,
-    user: `Date du jour : ${context.today}\n<contexte>${contextJson}</contexte>${pageContextJson}${activeProjectBlock}${globalDocsBlock}${historyBlock}\nDemande : ${message}`,
+    user: `Date du jour : ${context.today}\n<contexte>${contextJson}</contexte>${pageContextJson}${activeProjectBlock}${globalDocsBlock}${historyBlock}${toolResultsBlock}\nDemande : ${message}`,
   }
 }
 
@@ -196,6 +219,46 @@ const rawOpSchema = z.discriminatedUnion('kind', [
     body_markdown: shortText(200_000),
   }),
 ])
+
+const rawToolCallSchema = z.discriminatedUnion('tool', [
+  z.object({
+    tool: z.literal('get_project_details'),
+    project_id: z.string().catch(''),
+  }),
+  z.object({
+    tool: z.literal('search_workspace'),
+    query: shortText(200),
+  }),
+  z.object({
+    tool: z.literal('list_standalone_notes'),
+  }),
+])
+
+/** Extrait et valide les appels d'outils en lecture seule demandés par l'assistant. */
+export function parseChatToolCalls(answer: string, context: AnalysisContext): AiChatToolCall[] {
+  const raw = extractJsonObject(answer.trim())
+  if (!raw || typeof raw !== 'object') return []
+  const rawCalls = (raw as { tool_calls?: unknown }).tool_calls
+  if (!Array.isArray(rawCalls) || rawCalls.length === 0) return []
+
+  const projectIds = new Set(context.projects.map((p) => p.id))
+  const calls: AiChatToolCall[] = []
+  for (const candidate of rawCalls.slice(0, 10)) {
+    if (calls.length >= 3) break
+    const parsed = rawToolCallSchema.safeParse(candidate)
+    if (!parsed.success) continue
+    if (parsed.data.tool === 'get_project_details') {
+      if (!projectIds.has(parsed.data.project_id)) continue
+      calls.push({ tool: 'get_project_details', projectId: parsed.data.project_id })
+    } else if (parsed.data.tool === 'search_workspace') {
+      if (!parsed.data.query) continue
+      calls.push({ tool: 'search_workspace', query: parsed.data.query })
+    } else {
+      calls.push({ tool: 'list_standalone_notes' })
+    }
+  }
+  return calls
+}
 
 const rawChatOutputSchema = z.object({
   summary: shortText(8_000),
