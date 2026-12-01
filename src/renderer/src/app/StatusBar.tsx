@@ -1,4 +1,4 @@
-import { ArrowUpCircle, ScrollText, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowUpCircle, RefreshCw, ScrollText, ShieldCheck, Sparkles } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { AppInfo, UpdateCheckResult, VaultStatus } from '@shared/ipc'
 import { useT } from '../i18n'
@@ -13,6 +13,8 @@ export function StatusBar() {
   const [vault, setVault] = useState<VaultStatus | null>(null)
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
   const [update, setUpdate] = useState<UpdateCheckResult | null>(null)
+  const [checkingManual, setCheckingManual] = useState(false)
+  const [manualFeedback, setManualFeedback] = useState<string | null>(null)
   const [logsOpen, setLogsOpen] = useState(false)
   const aiConfig = useAiConfig()
   const aiLabel = aiConfig?.ready
@@ -54,6 +56,29 @@ export function StatusBar() {
   const securityLabel =
     vault?.state === 'ready' && vault.encrypted ? t.app.encryptedSession : t.app.localData
   const versionLabel = appInfo?.packaged ? `v${appInfo.version}` : t.app.devVersion
+  const isChecking = checkingManual || update?.status === 'checking'
+
+  const handleCheckUpdates = async () => {
+    if (isChecking) return
+    setCheckingManual(true)
+    setManualFeedback(null)
+    try {
+      const result = await getApi().app.checkForUpdates({ force: true })
+      setUpdate(result)
+      if (result.status === 'up-to-date') {
+        setManualFeedback('À jour')
+        setTimeout(() => setManualFeedback(null), 3_000)
+      } else if (result.status === 'dev') {
+        setManualFeedback('Mode dev')
+        setTimeout(() => setManualFeedback(null), 2_500)
+      }
+    } catch {
+      setManualFeedback('Erreur')
+      setTimeout(() => setManualFeedback(null), 3_000)
+    } finally {
+      setCheckingManual(false)
+    }
+  }
 
   return (
     <>
@@ -104,7 +129,20 @@ export function StatusBar() {
           <Sparkles size={12} aria-hidden />
           <span>{aiLabel}</span>
           <span aria-hidden>·</span>
-          <span>{versionLabel}</span>
+          <button
+            type="button"
+            onClick={() => void handleCheckUpdates()}
+            disabled={isChecking}
+            title={
+              update?.status === 'error'
+                ? `Erreur : ${update.message} — Cliquer pour réessayer`
+                : 'Vérifier les mises à jour'
+            }
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-black/15 disabled:opacity-70"
+          >
+            <RefreshCw size={11} aria-hidden className={isChecking ? 'animate-spin' : ''} />
+            <span>{manualFeedback ?? versionLabel}</span>
+          </button>
         </span>
       </footer>
       <Suspense fallback={null}>
