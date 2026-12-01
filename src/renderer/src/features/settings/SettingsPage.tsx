@@ -56,7 +56,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title={t.settings.title} subtitle={t.settings.subtitle} />
+      <PageHeader title={t.settings.title} />
       <div className="grid max-w-4xl gap-4">
         <Card
           accent

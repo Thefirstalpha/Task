@@ -14,8 +14,6 @@ export interface NavItem {
   key: NavKey
   path: string
   icon: LucideIcon
-  /** Jalon cible si la page est encore un aperçu. */
-  milestone?: string
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [

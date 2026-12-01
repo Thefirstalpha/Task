@@ -53,7 +53,7 @@ export const fr = {
   },
   projects: {
     title: 'Projets',
-    subtitle: 'Dossiers suivis, alias pour la future IA, tâches dédiées et historique unifié.',
+    subtitle: 'Dossiers suivis, alias de classement IA, tâches dédiées et historique unifié.',
     newProject: 'Nouveau projet',
     editProject: 'Modifier le projet',
     empty: 'Aucun projet dans ce filtre. Crée ton premier projet pour démarrer son historique.',
@@ -215,17 +215,14 @@ export const fr = {
     pendingInbox: 'Sources à classer',
     notesCount: 'Notes enregistrées',
     priorityTasks: 'Actions prioritaires',
-    roadmapNote:
+    aiSetupHint:
       'Active et configure un fournisseur IA dans les Paramètres pour générer ton briefing quotidien et utiliser la bulle d’actions.',
   },
   settings: {
     title: 'Paramètres',
-    subtitle:
-      'Apparence « Vice Sunset », chiffrement Windows, sauvegardes et informations système.',
     appearance: {
       title: 'Apparence',
-      description:
-        'Fonds neutres façon éditeur de code, accents coucher de soleil réservés aux repères utiles.',
+      description: 'Thème clair, sombre ou aligné sur Windows.',
     },
     privacy: {
       title: 'Confidentialité & écran',
@@ -257,32 +254,6 @@ export const fr = {
       version: 'Version',
       runtime: 'Environnement',
     },
-  },
-  sections: {
-    inbox: {
-      title: 'Boîte d’ingestion IA',
-      subtitle:
-        'Déposer un e-mail Outlook ou coller un fil Teams, un document, un PDF ou une image pour tri et découpage.',
-      milestone: 'M4 / M5',
-      highlights: [
-        'Glisser-déposer Outlook Windows et collage universel Ctrl+V (M4)',
-        'Découpage multi-sujets (split) et proposition de projet ou nouveau projet (M5)',
-        'Détection des actions attendues et clôture de tâches via mails de réponse après validation (M5)',
-      ],
-    },
-    planning: {
-      title: 'Planification',
-      subtitle: 'Piloter toutes vos actions (projets et tâches transverses) en Kanban ou en liste.',
-      milestone: 'M3',
-      highlights: [
-        'Tableau Kanban par statuts, triable par priorité, échéance et importance',
-        'Vue liste globale regroupant tâches de projets et tâches autonomes sans projet',
-        'Traçabilité directe vers la note ou l’e-mail d’origine',
-      ],
-    },
-    milestoneBadge: (milestone: string) => `Jalon ${milestone}`,
-    plannedTitle: 'Capacités prévues pour cette section',
-    openSettings: 'Ouvrir les paramètres',
   },
   errors: {
     'not-found': 'Élément introuvable.',

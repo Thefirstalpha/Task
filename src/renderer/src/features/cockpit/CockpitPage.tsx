@@ -203,7 +203,7 @@ export default function CockpitPage() {
             <Sparkles size={15} aria-hidden className="shrink-0 text-violet" />
             {aiConfig?.ready
               ? 'Clique sur « Générer le briefing » pour obtenir ton résumé du jour.'
-              : t.cockpit.roadmapNote}
+              : t.cockpit.aiSetupHint}
           </p>
         )}
       </Card>

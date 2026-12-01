@@ -57,8 +57,7 @@ export function Sidebar() {
     >
       <ul className="flex flex-col gap-0.5">
         {NAV_ITEMS.map((item) => {
-          const hint =
-            item.key === 'inbox' && pendingInbox > 0 ? String(pendingInbox) : item.milestone
+          const hint = item.key === 'inbox' && pendingInbox > 0 ? String(pendingInbox) : undefined
           return (
             <li key={item.key}>
               <NavLink
