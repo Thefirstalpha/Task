@@ -1,6 +1,7 @@
 import { CheckSquare, ExternalLink, Plus, Square, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'wouter'
+import { todayIsoDate } from '@shared/dates'
 import {
   TASK_COLUMN_STATUSES,
   TASK_PRIORITIES,
@@ -15,6 +16,12 @@ import { Dialog } from '../../components/ui/Dialog'
 import { useT } from '../../i18n'
 import { cx } from '../../lib/cx'
 import { useWorkspaceMutation, workspaceErrorCode } from '../../lib/workspace'
+
+function addDaysIso(baseIso: string, days: number): string {
+  const date = new Date(`${baseIso}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
 
 interface TaskDialogProps {
   open: boolean
@@ -231,15 +238,49 @@ function TaskDialogBody({
           </select>
         </label>
 
-        <label className="grid gap-1 text-xs font-medium text-fg-2">
-          Échéance
-          <input
-            type="date"
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-            className="h-9 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
-          />
-        </label>
+        <div className="grid gap-1 text-xs font-medium text-fg-2">
+          <label className="grid gap-1">
+            Échéance
+            <input
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              className="h-9 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
+            />
+          </label>
+          <div className="flex flex-wrap gap-1">
+            <button
+              type="button"
+              onClick={() => setDueDate(todayIsoDate())}
+              className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-2 hover:border-pink hover:text-fg"
+            >
+              Aujourd’hui
+            </button>
+            <button
+              type="button"
+              onClick={() => setDueDate(addDaysIso(todayIsoDate(), 1))}
+              className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-2 hover:border-pink hover:text-fg"
+            >
+              Demain
+            </button>
+            <button
+              type="button"
+              onClick={() => setDueDate(addDaysIso(todayIsoDate(), 7))}
+              className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-2 hover:border-pink hover:text-fg"
+            >
+              +7 j
+            </button>
+            {dueDate ? (
+              <button
+                type="button"
+                onClick={() => setDueDate('')}
+                className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted hover:text-danger"
+              >
+                Effacer
+              </button>
+            ) : null}
+          </div>
+        </div>
       </div>
 
       <label className="grid gap-1 text-xs font-medium text-fg-2">

@@ -158,7 +158,12 @@ export default function CockpitPage() {
                       <Circle size={17} aria-hidden />
                     )}
                   </button>
-                  <span className="min-w-0 flex-1 truncate text-sm text-fg">{task.title}</span>
+                  <Link
+                    href={`/planning?taskId=${task.id}`}
+                    className="min-w-0 flex-1 truncate text-sm text-fg hover:text-pink"
+                  >
+                    {task.title}
+                  </Link>
                   <span className="text-xs text-muted">{t.tasks.priorities[task.priority]}</span>
                 </li>
               ))}

@@ -1,5 +1,6 @@
 import {
   Calendar,
+  CalendarPlus,
   CheckCircle2,
   Circle,
   ExternalLink,
@@ -8,8 +9,8 @@ import {
   Plus,
   Search,
 } from 'lucide-react'
-import { useMemo, useState, type DragEvent } from 'react'
-import { Link } from 'wouter'
+import { useMemo, useState, type DragEvent, type FormEvent } from 'react'
+import { Link, useLocation, useSearch } from 'wouter'
 import { formatIsoDateFr, todayIsoDate } from '@shared/dates'
 import {
   TASK_COLUMN_STATUSES,
@@ -88,7 +89,15 @@ export default function PlanningPage() {
   const tasksQuery = useWorkspaceQuery('tasksList', { includeDone: true })
   const projectsQuery = useWorkspaceQuery('projectsList', { includeArchived: false })
   const topicsQuery = useWorkspaceQuery('topicsList', { includeArchived: false })
+  const createTask = useWorkspaceMutation('taskCreate')
   const updateTask = useWorkspaceMutation('taskUpdate')
+
+  const searchString = useSearch()
+  const [, navigate] = useLocation()
+  const requestedTaskId = useMemo(
+    () => new URLSearchParams(searchString).get('taskId'),
+    [searchString],
+  )
 
   const [viewMode, setViewMode] = useState<ViewMode>('kanban')
   const [sortBy, setSortBy] = useState<SortKey>('priority')
@@ -101,6 +110,12 @@ export default function PlanningPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
   const [defaultColumn, setDefaultColumn] = useState<TaskColumnStatus>('todo')
+  const [quickTitles, setQuickTitles] = useState<Record<TaskColumnStatus, string>>({
+    todo: '',
+    in_progress: '',
+    waiting: '',
+    done: '',
+  })
 
   const [dragTaskId, setDragTaskId] = useState<string | null>(null)
   const [dragOverColumn, setDragOverColumn] = useState<TaskColumnStatus | null>(null)
@@ -177,10 +192,12 @@ export default function PlanningPage() {
     return grouped
   }, [filteredTasks])
 
-  const editingTask = useMemo(
-    () => (editingTaskId ? (allTasks.find((item) => item.id === editingTaskId) ?? null) : null),
-    [allTasks, editingTaskId],
-  )
+  const editingTask = useMemo(() => {
+    const id = editingTaskId ?? requestedTaskId
+    return id ? (allTasks.find((item) => item.id === id) ?? null) : null
+  }, [allTasks, editingTaskId, requestedTaskId])
+
+  const isDialogOpen = dialogOpen || (requestedTaskId !== null && editingTask !== null)
 
   const openNewTask = (column: TaskColumnStatus = 'todo') => {
     setEditingTaskId(null)
@@ -192,6 +209,30 @@ export default function PlanningPage() {
     setEditingTaskId(task.id)
     setDefaultColumn(task.columnStatus)
     setDialogOpen(true)
+  }
+
+  const closeDialog = () => {
+    setDialogOpen(false)
+    setEditingTaskId(null)
+    if (requestedTaskId) navigate('/planning')
+  }
+
+  const submitQuickAdd = async (event: FormEvent, column: TaskColumnStatus) => {
+    event.preventDefault()
+    const title = quickTitles[column].trim()
+    if (!title) return
+    const projectId = scopeFilter !== 'all' && scopeFilter !== 'standalone' ? scopeFilter : null
+    await createTask.mutateAsync({
+      projectId,
+      title,
+      columnStatus: column,
+      topicIds: topicFilter ? [topicFilter] : [],
+    })
+    setQuickTitles((prev) => ({ ...prev, [column]: '' }))
+  }
+
+  const postponeToTomorrow = (taskId: string) => {
+    void updateTask.mutateAsync({ id: taskId, dueDate: addDaysIso(today, 1) })
   }
 
   const moveTaskToColumn = (taskId: string, columnStatus: TaskColumnStatus) => {
@@ -362,6 +403,21 @@ export default function PlanningPage() {
                   </Button>
                 </div>
 
+                <form
+                  onSubmit={(e) => void submitQuickAdd(e, column)}
+                  className="mb-2.5 flex items-center gap-1.5"
+                >
+                  <input
+                    value={quickTitles[column]}
+                    onChange={(e) =>
+                      setQuickTitles((prev) => ({ ...prev, [column]: e.target.value }))
+                    }
+                    placeholder="+ Ajouter une tâche…"
+                    aria-label={`Ajout rapide dans ${t.tasks.statuses[column]}`}
+                    className="h-7 min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-2 text-xs text-fg placeholder:text-muted focus:border-pink focus:outline-none"
+                  />
+                </form>
+
                 {list.length === 0 ? (
                   <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted">
                     Aucune tâche — glisse une carte ici ou crée une action.
@@ -377,6 +433,7 @@ export default function PlanningPage() {
                         topics={topicMap}
                         onEdit={() => openEditTask(task)}
                         onMoveStatus={(status) => moveTaskToColumn(task.id, status)}
+                        onPostponeTomorrow={() => postponeToTomorrow(task.id)}
                         onDragStart={(id) => setDragTaskId(id)}
                         onDragEnd={() => {
                           setDragTaskId(null)
@@ -515,8 +572,8 @@ export default function PlanningPage() {
       )}
 
       <TaskDialog
-        open={dialogOpen}
-        onClose={() => setDialogOpen(false)}
+        open={isDialogOpen}
+        onClose={closeDialog}
         task={editingTask}
         defaultColumnStatus={defaultColumn}
         defaultProjectId={
@@ -536,6 +593,7 @@ function KanbanTaskCard({
   topics,
   onEdit,
   onMoveStatus,
+  onPostponeTomorrow,
   onDragStart,
   onDragEnd,
 }: {
@@ -545,6 +603,7 @@ function KanbanTaskCard({
   topics: ReadonlyMap<string, TransverseTopicSummary>
   onEdit: () => void
   onMoveStatus: (status: TaskColumnStatus) => void
+  onPostponeTomorrow: () => void
   onDragStart: (id: string) => void
   onDragEnd: () => void
 }) {
@@ -673,6 +732,18 @@ function KanbanTaskCard({
             >
               <ExternalLink size={11} aria-hidden />
             </Link>
+          ) : null}
+          {!done ? (
+            <button
+              type="button"
+              onClick={onPostponeTomorrow}
+              title="Reporter l’échéance à demain"
+              aria-label={`Reporter à demain : ${task.title}`}
+              className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] hover:bg-surface-2 hover:text-pink"
+            >
+              <CalendarPlus size={11} aria-hidden />
+              <span>+1j</span>
+            </button>
           ) : null}
         </div>
         <select

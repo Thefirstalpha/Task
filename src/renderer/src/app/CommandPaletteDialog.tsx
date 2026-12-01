@@ -4,6 +4,7 @@ import {
   Inbox,
   KanbanSquare,
   LayoutDashboard,
+  Plus,
   Search,
   Settings,
   Tags,
@@ -12,7 +13,7 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'wouter'
 import type { SearchResultItem, SearchResultKind } from '@shared/workspace/model'
 import { Dialog } from '../components/ui/Dialog'
-import { callWorkspace } from '../lib/workspace'
+import { callWorkspace, queryClient } from '../lib/workspace'
 
 const QUICK_ROUTES = [
   { path: '/', label: 'Cockpit du jour', icon: LayoutDashboard },
@@ -42,7 +43,7 @@ function targetHref(item: SearchResultItem): string {
     case 'note':
       return `/notes?id=${item.id}`
     case 'task':
-      return '/planning'
+      return `/planning?taskId=${item.id}`
     case 'source':
       return `/inbox?id=${item.id}`
     case 'doc':
@@ -74,6 +75,7 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResultItem[]>([])
   const [searching, setSearching] = useState(false)
+  const [creatingTask, setCreatingTask] = useState(false)
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -111,6 +113,21 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
     onClose()
   }
 
+  const quickCreateTask = async () => {
+    if (!trimmed || creatingTask) return
+    setCreatingTask(true)
+    try {
+      const created = await callWorkspace('taskCreate', {
+        projectId: null,
+        title: trimmed.slice(0, 200),
+      })
+      await queryClient.invalidateQueries({ queryKey: ['workspace'] })
+      goTo(`/planning?taskId=${created.id}`)
+    } finally {
+      setCreatingTask(false)
+    }
+  }
+
   return (
     <div className="grid gap-3">
       <div className="relative">
@@ -143,6 +160,18 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
 
       {trimmed ? (
         <div className="grid gap-2">
+          <button
+            type="button"
+            disabled={creatingTask}
+            onClick={() => void quickCreateTask()}
+            className="flex items-center justify-between gap-2 rounded-lg border border-pink/40 bg-surface-2 px-3 py-2 text-left text-xs font-medium text-fg hover:border-pink disabled:opacity-60"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Plus size={14} aria-hidden className="shrink-0 text-pink" />
+              <span className="truncate">Créer la tâche « {trimmed} »</span>
+            </span>
+            <span className="shrink-0 text-[10px] text-muted">Transverse</span>
+          </button>
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
             {searching ? 'Recherche en cours…' : `Résultats (${visibleResults.length})`}
           </p>
