@@ -36,7 +36,7 @@ test('le renderer est isolé : ni Node.js, ni require, seulement window.task', a
     require: 'undefined',
     process: 'undefined',
     task: 'object',
-    apiKeys: ['ai', 'app', 'ingestion', 'platform', 'settings', 'vault', 'workspace'],
+    apiKeys: ['ai', 'app', 'ingestion', 'platform', 'reminders', 'settings', 'vault', 'workspace'],
     settingsFrozen: true,
     appFrozen: true,
     vaultFrozen: true,
@@ -201,7 +201,8 @@ test('M1 + M2 : base SQLCipher chiffrée, projets, transverse, notes Riche/MD et
 
   await expect(page.getByText('Validation architecture SSO')).toBeVisible()
   await expect(page.getByText('Réunion — Migration IAM')).toBeVisible()
-  await expect(page.getByText('Activer MFA admin', { exact: true })).toBeVisible()
+  // Le titre apparaît à la fois comme carte de tâche et comme entrée de l'historique : on vérifie la présence.
+  await expect(page.getByText('Activer MFA admin', { exact: true }).first()).toBeVisible()
 
   await first.app.close()
 
@@ -232,7 +233,8 @@ test('M3 : tableau Kanban, liste globale, tri et sous-tâches persistent', async
   await expect(page.getByText('Auditer les accès VPN')).toBeVisible()
 
   // Ajouter une sous-tâche dans le modal et changer le statut vers En cours
-  await page.getByRole('button', { name: 'Auditer les accès VPN' }).click()
+  // Exact : évite le bouton « Reporter à demain : Auditer les accès VPN », qui contient le même texte.
+  await page.getByRole('button', { name: 'Auditer les accès VPN', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByPlaceholder('Ajouter une sous-tâche…').fill('Exporter liste LDAP')
   await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click()
@@ -787,6 +789,24 @@ test('Assistant IA latéral : message immédiat, indicateur de réflexion, Markd
     req.on('end', () => {
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
         max_tokens?: number
+      }
+      // Briefing quotidien généré à l'ouverture (2048 tokens) : sans rapport avec le fil de discussion.
+      if (body.max_tokens === 2048) {
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify({
+                  summary_markdown: 'Briefing de test.',
+                  highlighted_task_ids: [],
+                }),
+              },
+            ],
+          }),
+        )
+        return
       }
       if (body.max_tokens === 16) {
         res.writeHead(200, { 'Content-Type': 'application/json' })
