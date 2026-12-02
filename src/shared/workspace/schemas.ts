@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { isValidIsoDate } from '../dates'
+import { isValidIsoDate, isValidIsoTime } from '../dates'
 import {
   aiChatOperationSchema,
   aiDocPageOperationSchema,
@@ -14,6 +14,7 @@ import { EVENT_TYPES, PROJECT_STATUSES, TASK_COLUMN_STATUSES, TASK_PRIORITIES } 
 const idSchema = z.string().regex(UUID_PATTERN)
 const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 const isoDateSchema = z.string().refine(isValidIsoDate, 'Date ISO attendue (AAAA-MM-JJ)')
+const isoTimeSchema = z.string().refine(isValidIsoTime, 'Heure attendue (HH:MM)')
 const shortText = (max: number) => z.string().trim().min(1).max(max)
 const optionalText = (max: number) => z.string().trim().max(max)
 const stringList = (maxItems: number, maxLen: number) =>
@@ -58,6 +59,7 @@ const manualCommitItemSchema = z.strictObject({
         priority: z.enum(TASK_PRIORITIES).optional(),
         importance: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
         dueDate: isoDateSchema.nullable().optional(),
+        dueTime: isoTimeSchema.nullable().optional(),
         waitingOn: optionalText(120).optional(),
         topicIds: z.array(idSchema).max(30).optional(),
       }),
@@ -136,6 +138,7 @@ export const WORKSPACE_INPUTS = {
     priority: z.enum(TASK_PRIORITIES).optional(),
     importance: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
     dueDate: isoDateSchema.nullable().optional(),
+    dueTime: isoTimeSchema.nullable().optional(),
     waitingOn: optionalText(120).optional(),
     topicIds: z.array(idSchema).max(30).optional(),
   }),
@@ -148,6 +151,7 @@ export const WORKSPACE_INPUTS = {
     priority: z.enum(TASK_PRIORITIES).optional(),
     importance: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
     dueDate: isoDateSchema.nullable().optional(),
+    dueTime: isoTimeSchema.nullable().optional(),
     waitingOn: optionalText(120).optional(),
     position: z.number().int().min(0).max(1_000_000).optional(),
     topicIds: z.array(idSchema).max(30).optional(),
@@ -277,6 +281,18 @@ export const WORKSPACE_INPUTS = {
     summaryMarkdown: z.string().max(40_000),
     highlightedTaskIds: z.array(idSchema).max(30),
     model: z.string().trim().min(1).max(100),
+  }),
+  taskRemindersList: z.strictObject({}),
+  taskRemindersRecord: z.strictObject({
+    items: z
+      .array(
+        z.strictObject({
+          taskId: idSchema,
+          kind: z.enum(['deadline-soon', 'critical', 'routine']),
+          dueKey: z.string().max(20),
+        }),
+      )
+      .max(30),
   }),
   briefingsList: z.strictObject({
     limit: z.number().int().min(1).max(366).optional(),

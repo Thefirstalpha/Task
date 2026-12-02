@@ -391,9 +391,9 @@ export function commitSourceManual(
           db.prepare(
             `INSERT INTO task (
               id, project_id, source_note_id, source_event_id, closed_by_event_id,
-              title, description, column_status, priority, importance, due_date,
+              title, description, column_status, priority, importance, due_date, due_time,
               waiting_on, position, completed_at, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, NULL, ?, ?, 'todo', ?, ?, ?, ?, ?, NULL, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, NULL, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
           ).run(
             taskId,
             projectId,
@@ -404,6 +404,7 @@ export function commitSourceManual(
             taskInput.priority ?? 'medium',
             taskInput.importance ?? 2,
             taskInput.dueDate ?? null,
+            taskInput.dueDate ? (taskInput.dueTime ?? null) : null,
             taskInput.waitingOn ?? '',
             nextPos++,
             now,

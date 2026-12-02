@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { useLocation } from 'wouter'
+import { UUID_PATTERN } from '@shared/uuid'
 import { getApi } from '../lib/api'
 import { useAiConfig } from '../lib/ai'
 import { queryClient } from '../lib/workspace'
@@ -33,8 +35,21 @@ function useDailyBriefingOnOpen(): void {
   }, [ready])
 }
 
+/** Un clic sur un rappel ouvre la tâche dans le planning (identifiant validé avant navigation). */
+function useReminderOpenTask(): void {
+  const [, navigate] = useLocation()
+  useEffect(
+    () =>
+      getApi().reminders.onOpenTask((taskId) => {
+        if (UUID_PATTERN.test(taskId)) navigate(`/planning?taskId=${taskId}`)
+      }),
+    [navigate],
+  )
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   useDailyBriefingOnOpen()
+  useReminderOpenTask()
   return (
     <div className="flex h-full flex-col bg-bg">
       <TitleBar />

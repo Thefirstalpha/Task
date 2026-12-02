@@ -9,6 +9,7 @@ import {
   saveDailyBriefing,
 } from './assistant'
 import { recordAiUsage, summarizeAiUsage } from './ai-usage'
+import { listTaskReminderStates, recordTaskReminders } from './reminders'
 import {
   applyProjectDocProposal,
   createProjectDoc,
@@ -96,6 +97,8 @@ const HANDLERS: HandlerMap = {
   briefingSave: (db, input) => saveDailyBriefing(db, input),
   briefingsList: (db, input) => listDailyBriefings(db, input),
   aiUsageRecord: (db, input) => recordAiUsage(db, input),
+  taskRemindersList: (db) => listTaskReminderStates(db),
+  taskRemindersRecord: (db, input) => recordTaskReminders(db, input),
   aiUsageSummary: (db) => summarizeAiUsage(db),
   aiChatApply: (db, input) => applyAiChatOperations(db, input),
   projectDocsList: (db, input) => listProjectDocs(db, input),

@@ -167,3 +167,27 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - Le coût est une **estimation locale** à partir d'une table de tarifs publics (`src/shared/ai/pricing.ts`) : entrée, sortie, lecture et écriture de cache, prompt long de Haiku 5.5. Les tarifs sont figés à l'enregistrement. Un modèle sans tarif connu est compté en tokens seulement.
   - La barre d'état affiche la consommation du mois (tokens et coût) ; une fenêtre donne aujourd'hui / mois / total, par fonctionnalité et par modèle.
 - **Conséquences** : aucune donnée de contenu n'est conservée, seulement des compteurs. Le montant n'est pas une facture : une passerelle d'entreprise, un contrat négocié ou un tarif Bedrock / Vertex peuvent différer. Les tarifs sont à mettre à jour à la main quand Anthropic les modifie.
+
+## ADR-020 — Heure d'échéance des tâches en colonne séparée
+
+- **Statut** : acceptée (2026-12-02).
+- **Contexte** : une tâche n'avait qu'une date (`AAAA-MM-JJ`). Impossible d'exprimer « aujourd'hui avant 12h », donc impossible de relancer à temps. Le CHECK de `due_date` (`date(due_date) IS due_date`) rejette toute valeur contenant une heure, et SQLite ne modifie pas un CHECK en place.
+- **Décision** :
+  - Ajout d'une colonne `due_time` (`HH:MM`, heure locale) à côté de `due_date`, plutôt que d'étendre la valeur de `due_date`. La date reste la source de vérité ; l'heure est optionnelle et n'existe qu'avec une date.
+  - Validation à deux niveaux : format et heure réelle par le CHECK SQL (`IS`, qui refuse les NULL renvoyés par `time()`), règle « heure ⇒ date » par les handlers (une mise à jour sans date ni heure refuse). Effacer la date efface l'heure.
+  - Retard calculé à l'heure près, pour une échéance avec heure ; une échéance sans heure reste « en retard » seulement le lendemain (comportement inchangé).
+  - La migration est v8 pour ce lot ; les rappels (lot suivant) prendront la v9.
+- **Conséquences** : les anciennes tâches ont `due_time` à `NULL` et gardent leur comportement. Les vues qui comparent des dates doivent passer par `isDuePast` / `compareDue` plutôt que par une comparaison de chaînes.
+
+## ADR-021 — Rappels horaires de tâches : règles locales, IA sélectrice bornée, silence pendant un partage
+
+- **Statut** : acceptée (2026-12-02).
+- **Contexte** : l'utilisateur veut être relancé sur les tâches à finir vite (« aujourd'hui avant 12h » → rappel à 11h), sans être interrompu pendant un partage d'écran Teams. Aucun indicateur de partage n'est documenté par Windows.
+- **Décision** :
+  - **Tick horaire** dans le processus principal, tant que l'application est ouverte (la fermeture de la fenêtre quitte l'application, `index.ts`). Pas de tick au démarrage, pour ne pas répéter les rappels à chaque relance.
+  - **Règles locales d'abord** : candidats = tâches non terminées, en retard, du jour ou du lendemain avec heure, ou urgentes. Une échéance dans moins de 90 minutes est toujours incluse et ne se répète pas pour la même échéance. Un délai de 3 h s'applique aux autres rappels. La **criticité** (urgente + proche, en retard ou du jour) est calculée localement ; elle seule peut passer outre le silence.
+  - **IA sélectrice bornée** : elle reçoit les candidats (sans description ni note), choisit au plus 3 tâches et rédige un message. Sa réponse est validée par schéma et filtrée sur les identifiants candidats. Elle ne peut ni inventer une tâche, ni retirer une tâche critique, ni rappeler sans les règles locales. IA désactivée ou en erreur : repli local factuel.
+  - **Détection du partage** : titre de la barre « Barre de contrôle de partage » (FR/EN) parmi les fenêtres des processus Teams, mesuré le 2 décembre 2026 : la barre n'existe que pendant le partage. Le registre de capture et l'état « ne pas déranger » Windows ont été écartés car ils ne changent pas.
+  - **Matrice** : partage en cours → rien, critique compris ; partage non détecté → tout ; état inconnu (lecture impossible) → seulement les critiques.
+  - Réglage « Rappels de tâches » désactivé par défaut. La migration v9 ajoute `task_reminder` et le libellé `reminders` du journal IA.
+- **Conséquences** : le signal est un titre de fenêtre, donc fragile : une mise à jour de Teams, une autre langue ou une variante de la barre peut le casser (le repli « inconnu » limite alors l'impact aux tâches critiques). Les rappels ne tournent qu'application ouverte. Un avertissement dans les réglages en cas de détection répétée « inconnue » reste à faire.

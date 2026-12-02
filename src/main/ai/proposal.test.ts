@@ -74,8 +74,14 @@ describe('analyse IA : extraction et rapprochement de la sortie du modèle', () 
     expect(known?.topicIds).toEqual([TOPIC_ID])
     expect(known?.closeTaskIds).toEqual([TASK_ID])
     expect(known?.tasks).toEqual([
-      { title: 'Envoyer la matrice', description: '', priority: 'urgent', dueDate: '2026-12-01' },
-      { title: 'Date invalide', description: '', priority: 'medium', dueDate: null },
+      {
+        title: 'Envoyer la matrice',
+        description: '',
+        priority: 'urgent',
+        dueDate: '2026-12-01',
+        dueTime: null,
+      },
+      { title: 'Date invalide', description: '', priority: 'medium', dueDate: null, dueTime: null },
     ])
 
     expect(ghost?.target).toEqual({ kind: 'transverse' })

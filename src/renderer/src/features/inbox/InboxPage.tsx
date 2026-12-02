@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useSearch } from 'wouter'
-import { formatIsoDateFr } from '@shared/dates'
+import { formatIsoDateFr, isValidIsoTime } from '@shared/dates'
 import type { IngestionStageOutcome, SourceKind, SourceStatus } from '@shared/ingestion/model'
 import {
   EVENT_TYPES,
@@ -41,6 +41,7 @@ interface FragmentDraftTask {
   title: string
   priority: TaskPriority
   dueDate: string
+  dueTime: string
 }
 
 interface FragmentDraft {
@@ -506,7 +507,10 @@ function ManualSplitCard({
     setCounter((c) => c + 1)
     updateFragment(key, (frag) => ({
       ...frag,
-      tasks: [...frag.tasks, { key: taskKey, title: '', priority: 'medium', dueDate: '' }],
+      tasks: [
+        ...frag.tasks,
+        { key: taskKey, title: '', priority: 'medium', dueDate: '', dueTime: '' },
+      ],
     }))
   }
 
@@ -533,6 +537,7 @@ function ManualSplitCard({
             title: tk.title.trim(),
             priority: tk.priority,
             dueDate: tk.dueDate.trim() || null,
+            dueTime: tk.dueDate.trim() && isValidIsoTime(tk.dueTime) ? tk.dueTime : null,
             topicIds: frag.topicIds,
           }))
 
@@ -852,6 +857,21 @@ function ManualSplitCard({
                             }))
                           }
                           className="h-8 rounded border border-border-strong bg-surface-2 px-2 text-xs text-fg"
+                        />
+                        <input
+                          type="time"
+                          aria-label={`Heure limite tâche ${taskIdx + 1}`}
+                          value={tk.dueTime}
+                          disabled={!tk.dueDate}
+                          onChange={(e) =>
+                            updateFragment(frag.key, (prev) => ({
+                              ...prev,
+                              tasks: prev.tasks.map((item) =>
+                                item.key === tk.key ? { ...item, dueTime: e.target.value } : item,
+                              ),
+                            }))
+                          }
+                          className="h-8 rounded border border-border-strong bg-surface-2 px-2 text-xs text-fg disabled:opacity-50"
                         />
                         <Button
                           variant="ghost"

@@ -66,6 +66,36 @@ describe('assistant IA (bulle & briefing)', () => {
     })
   })
 
+  it('retient une heure limite valide avec la date, et garde la date si seule l’heure est invalide', () => {
+    const plan = resolveChatPlan(
+      {
+        summary: 'Deux tâches.',
+        operations: [
+          {
+            kind: 'create_task',
+            project_id: P1,
+            title: 'Envoyer le bilan',
+            priority: 'high',
+            due_date: '2026-11-25',
+            due_time: '12:00',
+          },
+          {
+            kind: 'create_task',
+            project_id: P1,
+            title: 'Relancer',
+            priority: 'medium',
+            due_date: '2026-11-26',
+            due_time: '25:00',
+          },
+        ],
+      },
+      context,
+      { model: 'm1', generatedAt: '2026-11-25T10:00:00Z' },
+    )
+    expect(plan?.operations[0]).toMatchObject({ dueDate: '2026-11-25', dueTime: '12:00' })
+    expect(plan?.operations[1]).toMatchObject({ dueDate: '2026-11-26', dueTime: null })
+  })
+
   it('filtre les tâches mises en avant du briefing quotidien', () => {
     const briefing = resolveDailyBriefing(
       {

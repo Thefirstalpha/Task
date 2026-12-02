@@ -26,6 +26,9 @@ export function createFakeTaskApi(overrides: Partial<TaskApi> = {}): {
       update: updateSettings,
       onChange: () => () => undefined,
     },
+    reminders: {
+      onOpenTask: () => () => undefined,
+    },
     app: {
       getInfo: async () =>
         Promise.resolve({

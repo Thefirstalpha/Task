@@ -24,6 +24,7 @@ import {
   useWorkspaceQuery,
   workspaceErrorCode,
 } from '../../lib/workspace'
+import { isValidIsoTime } from '@shared/dates'
 
 type CommitLinks = { label: string; href: string }[]
 
@@ -116,6 +117,7 @@ interface TaskDraft {
   description: string
   priority: TaskPriority
   dueDate: string
+  dueTime: string
 }
 
 interface SplitDraft {
@@ -174,6 +176,7 @@ function toDraft(
       description: task.description,
       priority: task.priority,
       dueDate: task.dueDate ?? '',
+      dueTime: task.dueTime ?? '',
     })),
     close: split.closeTaskIds.flatMap((id) => {
       const task = openTasks.find((candidate) => candidate.id === id)
@@ -251,6 +254,7 @@ function AiReviewForm({
           description: task.description,
           priority: task.priority,
           dueDate: task.dueDate.trim() || null,
+          dueTime: task.dueDate.trim() && isValidIsoTime(task.dueTime) ? task.dueTime : null,
           topicIds: draft.topicIds,
         }))
       const closeTaskIds = draft.close.filter((task) => task.checked).map((task) => task.id)
@@ -545,6 +549,14 @@ function AiReviewForm({
                     value={task.dueDate}
                     onChange={(e) => patchTask(draft.key, task.key, { dueDate: e.target.value })}
                     className="h-8 rounded border border-border-strong bg-surface-2 px-2 text-xs text-fg"
+                  />
+                  <input
+                    type="time"
+                    aria-label={`Heure limite de la tâche ${taskIndex + 1}`}
+                    value={task.dueTime}
+                    disabled={!task.dueDate}
+                    onChange={(e) => patchTask(draft.key, task.key, { dueTime: e.target.value })}
+                    className="h-8 rounded border border-border-strong bg-surface-2 px-2 text-xs text-fg disabled:opacity-50"
                   />
                 </div>
               ))}

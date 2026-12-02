@@ -64,6 +64,7 @@ function AiUsageBody() {
     chat: 'Bulle IA',
     briefing: 'Briefing quotidien',
     docs: 'Documentation',
+    reminders: 'Rappels de tâches',
   }
 
   return (

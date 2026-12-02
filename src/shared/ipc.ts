@@ -22,6 +22,7 @@ export const IPC_CHANNELS = {
   settingsGet: 'task:settings:get',
   settingsUpdate: 'task:settings:update',
   settingsChanged: 'task:settings:changed',
+  remindersOpenTask: 'task:reminders:open-task',
   appGetInfo: 'task:app:get-info',
   appCheckForUpdates: 'task:app:check-for-updates',
   appDownloadUpdate: 'task:app:download-update',
@@ -144,6 +145,10 @@ export interface TaskApi {
     get(): Promise<Settings>
     update(patch: SettingsPatch): Promise<Settings>
     onChange(listener: (settings: Settings) => void): () => void
+  }
+  /** Clic sur une notification de rappel : l'application ouvre la tâche (identifiant validé côté renderer). */
+  readonly reminders: {
+    onOpenTask(listener: (taskId: string) => void): () => void
   }
   readonly app: {
     getInfo(): Promise<AppInfo>

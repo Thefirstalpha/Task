@@ -174,8 +174,8 @@ export function applyAiChatOperations(
             `INSERT INTO task (
               id, project_id, source_note_id, source_event_id, closed_by_event_id,
               title, description, column_status, priority, importance, due_date,
-              waiting_on, position, completed_at, created_at, updated_at
-            ) VALUES (?, ?, NULL, NULL, NULL, ?, ?, 'todo', ?, 2, ?, '', ?, NULL, ?, ?)`,
+              due_time, waiting_on, position, completed_at, created_at, updated_at
+            ) VALUES (?, ?, NULL, NULL, NULL, ?, ?, 'todo', ?, 2, ?, ?, '', ?, NULL, ?, ?)`,
           ).run(
             taskId,
             op.projectId,
@@ -183,6 +183,7 @@ export function applyAiChatOperations(
             op.description,
             op.priority,
             op.dueDate,
+            op.dueDate ? (op.dueTime ?? null) : null,
             nextPos++,
             now,
             now,

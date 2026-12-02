@@ -226,6 +226,10 @@ export const fr = {
     privacy: {
       title: 'Confidentialité & écran',
       contentProtection: 'Exclure la fenêtre des captures et partages d’écran',
+      taskRemindersTitle: 'Rappels de tâches',
+      taskReminders: 'Rappels horaires sur les tâches à finir vite',
+      taskRemindersHint:
+        'Une fois par heure (application ouverte), l’IA choisit au plus 3 tâches à rappeler à partir de leur titre, projet, priorité et échéance — jamais les descriptions ni les notes. Aucun rappel pendant un partage d’écran Teams. Sans information sur le partage, seules les tâches urgentes à échéance proche sont affichées.',
       contentProtectionHint:
         'Protège vos e-mails et notes professionnelles lors d’un partage d’écran Teams.',
     },

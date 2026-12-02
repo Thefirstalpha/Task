@@ -27,6 +27,16 @@ import { WORKSPACE_METHODS, workspaceChannel, type WorkspaceClient } from '@shar
 /**
  * Pont minimal et typé entre le renderer (sandboxé) et le process main.
  */
+const remindersApi: TaskApi['reminders'] = Object.freeze({
+  onOpenTask: (listener) => {
+    const handler = (_event: IpcRendererEvent, taskId: string): void => listener(taskId)
+    ipcRenderer.on(IPC_CHANNELS.remindersOpenTask, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.remindersOpenTask, handler)
+    }
+  },
+})
+
 const settingsApi: TaskApi['settings'] = Object.freeze({
   get: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGet) as Promise<Settings>,
   update: (patch) => ipcRenderer.invoke(IPC_CHANNELS.settingsUpdate, patch) as Promise<Settings>,
@@ -142,6 +152,7 @@ const workspaceApi = Object.freeze(
 const api: TaskApi = Object.freeze({
   platform: process.platform,
   settings: settingsApi,
+  reminders: remindersApi,
   app: appApi,
   vault: vaultApi,
   ingestion: ingestionApi,

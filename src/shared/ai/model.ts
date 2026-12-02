@@ -92,6 +92,8 @@ export interface AiProposalTask {
   description: string
   priority: TaskPriority
   dueDate: string | null
+  /** Absent des propositions enregistrées avant l'ajout de l'heure. */
+  dueTime?: string | null
 }
 
 /** Un sujet identifié par l'IA, déjà rapproché des projets, axes et tâches réels. */
@@ -134,6 +136,7 @@ export type AiChatOperation =
       description: string
       priority: TaskPriority
       dueDate: string | null
+      dueTime?: string | null
     }
   | {
       kind: 'create_note'
@@ -195,7 +198,14 @@ export interface DailyBriefingListItem {
 }
 
 /** Fonctionnalité à l'origine d'un appel IA (suivi de consommation). */
-export const AI_USAGE_FEATURES = ['test', 'analysis', 'chat', 'briefing', 'docs'] as const
+export const AI_USAGE_FEATURES = [
+  'test',
+  'analysis',
+  'chat',
+  'briefing',
+  'docs',
+  'reminders',
+] as const
 export type AiUsageFeature = (typeof AI_USAGE_FEATURES)[number]
 
 export interface AiUsageTotals {

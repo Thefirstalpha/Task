@@ -1,11 +1,12 @@
 import { z } from 'zod'
-import { isValidIsoDate } from '../dates'
+import { isValidIsoDate, isValidIsoTime } from '../dates'
 import { EVENT_TYPES, TASK_PRIORITIES } from '../workspace/model'
 import { UUID_PATTERN } from '../uuid'
 import { AI_AUTH_MODES, AI_HELPER_SOURCES, AI_LIMITS, AI_PROVIDERS } from './model'
 
 const idSchema = z.string().regex(UUID_PATTERN)
 const isoDateSchema = z.string().refine(isValidIsoDate)
+const isoTimeSchema = z.string().refine(isValidIsoTime, 'Heure attendue (HH:MM)')
 
 export const aiConfigPatchSchema = z.strictObject({
   enabled: z.boolean().optional(),
@@ -91,6 +92,7 @@ export const aiChatOperationSchema = z.discriminatedUnion('kind', [
     description: z.string().max(5_000),
     priority: z.enum(TASK_PRIORITIES),
     dueDate: isoDateSchema.nullable(),
+    dueTime: isoTimeSchema.nullable().optional(),
   }),
   z.strictObject({
     kind: z.literal('create_note'),
@@ -143,6 +145,7 @@ export const aiProposalSchema = z.strictObject({
               description: z.string().max(5_000),
               priority: z.enum(TASK_PRIORITIES),
               dueDate: isoDateSchema.nullable(),
+              dueTime: isoTimeSchema.nullable().optional(),
             }),
           )
           .max(AI_LIMITS.maxTasksPerSplit),

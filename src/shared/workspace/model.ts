@@ -93,6 +93,8 @@ export interface TaskSummary {
   priority: TaskPriority
   importance: 1 | 2 | 3
   dueDate: string | null
+  /** Heure locale `HH:MM` de l'échéance ; toujours accompagnée d'une `dueDate`. */
+  dueTime: string | null
   waitingOn: string
   position: number
   completedAt: string | null
@@ -205,4 +207,13 @@ export interface WorkspaceExportBundle {
   events: ProjectEventSummary[]
   notes: NoteSummary[]
   tasks: TaskSummary[]
+}
+
+/** État d'un rappel de tâche déjà envoyé (anti-répétition, persistant). */
+export interface TaskReminderState {
+  taskId: string
+  lastNotifiedAt: string
+  lastKind: 'deadline-soon' | 'critical' | 'routine'
+  /** Échéance notée au moment du rappel (`AAAA-MM-JJ HH:MM`), vide si aucune. */
+  lastDueKey: string
 }

@@ -9,9 +9,9 @@ import {
   Plus,
   Search,
 } from 'lucide-react'
-import { useMemo, useState, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
-import { formatIsoDateFr, todayIsoDate } from '@shared/dates'
+import { addDaysIso, compareDue, formatDue, isDuePast, todayIsoDate } from '@shared/dates'
 import {
   TASK_COLUMN_STATUSES,
   type ProjectSummary,
@@ -48,12 +48,6 @@ const PRIORITY_TONE: Record<TaskPriority, string> = {
   low: 'text-muted border-border',
 }
 
-function addDaysIso(baseIso: string, days: number): string {
-  const date = new Date(`${baseIso}T00:00:00Z`)
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString().slice(0, 10)
-}
-
 function compareTasks(
   a: TaskSummary,
   b: TaskSummary,
@@ -61,12 +55,8 @@ function compareTasks(
   projectNames: ReadonlyMap<string, string>,
 ): number {
   if (sortBy === 'dueDate') {
-    if (a.dueDate && b.dueDate) {
-      const byDue = a.dueDate.localeCompare(b.dueDate)
-      if (byDue !== 0) return byDue
-    } else if (a.dueDate || b.dueDate) {
-      return a.dueDate ? -1 : 1
-    }
+    const byDue = compareDue(a, b)
+    if (byDue !== 0) return byDue
   } else if (sortBy === 'importance') {
     const byImp = b.importance - a.importance
     if (byImp !== 0) return byImp
@@ -106,6 +96,12 @@ export default function PlanningPage() {
   const [dueFilter, setDueFilter] = useState<DueFilter>('all')
   const [search, setSearch] = useState('')
   const [showDone, setShowDone] = useState(true)
+  // Horloge de l'écran : une échéance passe « en retard » à l'heure dite, sans rechargement.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
@@ -128,10 +124,15 @@ export default function PlanningPage() {
   const projectNameMap = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects])
   const topicMap = useMemo(() => new Map(topics.map((tp) => [tp.id, tp])), [topics])
 
-  const today = todayIsoDate()
+  const today = todayIsoDate(new Date(now))
   const weekLimit = addDaysIso(today, 7)
 
-  const filteredTasks = useMemo(() => {
+  // Calculé hors mémoïsation : l'horloge change toutes les 30 s et le calcul reste négligeable.
+  const pastDueIds = new Set(
+    allTasks.filter((task) => isDuePast(task.dueDate, task.dueTime, now)).map((task) => task.id),
+  )
+
+  const filteredTasks = (() => {
     const needle = search.trim().toLowerCase()
     const filtered = allTasks.filter((task) => {
       if (!showDone && task.columnStatus === 'done') return false
@@ -140,10 +141,7 @@ export default function PlanningPage() {
         return false
       }
       if (topicFilter && !task.topicIds.includes(topicFilter)) return false
-      if (
-        dueFilter === 'overdue' &&
-        (!task.dueDate || task.dueDate >= today || task.columnStatus === 'done')
-      ) {
+      if (dueFilter === 'overdue' && (!pastDueIds.has(task.id) || task.columnStatus === 'done')) {
         return false
       }
       if (
@@ -166,18 +164,7 @@ export default function PlanningPage() {
     })
 
     return [...filtered].sort((a, b) => compareTasks(a, b, sortBy, projectNameMap))
-  }, [
-    allTasks,
-    showDone,
-    scopeFilter,
-    topicFilter,
-    dueFilter,
-    today,
-    weekLimit,
-    search,
-    projectNameMap,
-    sortBy,
-  ])
+  })()
 
   const columns = useMemo(() => {
     const grouped: Record<TaskColumnStatus, TaskSummary[]> = {
@@ -426,9 +413,9 @@ export default function PlanningPage() {
                   <ul className="flex flex-col gap-2.5">
                     {list.map((task) => (
                       <KanbanTaskCard
+                        now={now}
                         key={task.id}
                         task={task}
-                        today={today}
                         project={task.projectId ? projectMap.get(task.projectId) : undefined}
                         topics={topicMap}
                         onEdit={() => openEditTask(task)}
@@ -469,7 +456,7 @@ export default function PlanningPage() {
                 {filteredTasks.map((task) => {
                   const done = task.columnStatus === 'done'
                   const project = task.projectId ? projectMap.get(task.projectId) : undefined
-                  const overdue = Boolean(task.dueDate && task.dueDate < today && !done)
+                  const overdue = !done && isDuePast(task.dueDate, task.dueTime, now)
                   return (
                     <tr key={task.id} className="hover:bg-surface-2/60">
                       <td className="py-2.5 pr-3">
@@ -560,7 +547,7 @@ export default function PlanningPage() {
                           overdue ? 'font-semibold text-danger' : 'text-muted',
                         )}
                       >
-                        {task.dueDate ? formatIsoDateFr(task.dueDate) : '—'}
+                        {formatDue(task.dueDate, task.dueTime)}
                       </td>
                     </tr>
                   )
@@ -588,7 +575,7 @@ export default function PlanningPage() {
 
 function KanbanTaskCard({
   task,
-  today,
+  now,
   project,
   topics,
   onEdit,
@@ -598,7 +585,7 @@ function KanbanTaskCard({
   onDragEnd,
 }: {
   task: TaskSummary
-  today: string
+  now: number
   project: ProjectSummary | undefined
   topics: ReadonlyMap<string, TransverseTopicSummary>
   onEdit: () => void
@@ -609,7 +596,7 @@ function KanbanTaskCard({
 }) {
   const t = useT()
   const done = task.columnStatus === 'done'
-  const overdue = Boolean(task.dueDate && task.dueDate < today && !done)
+  const overdue = !done && isDuePast(task.dueDate, task.dueTime, now)
   const doneSubtasks = task.checklist.filter((c) => c.done).length
 
   return (
@@ -716,7 +703,7 @@ function KanbanTaskCard({
               )}
             >
               <Calendar size={11} aria-hidden />
-              {formatIsoDateFr(task.dueDate)}
+              {formatDue(task.dueDate, task.dueTime)}
             </span>
           ) : null}
           {task.checklist.length > 0 ? (

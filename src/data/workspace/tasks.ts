@@ -31,6 +31,7 @@ interface TaskRow {
   priority: TaskPriority
   importance: 1 | 2 | 3
   due_date: string | null
+  due_time: string | null
   waiting_on: string
   position: number
   completed_at: string | null
@@ -81,6 +82,7 @@ function toSummary(row: TaskRow, topicIds: string[], checklist: TaskChecklistIte
     priority: row.priority,
     importance: row.importance,
     dueDate: row.due_date,
+    dueTime: row.due_time,
     waitingOn: row.waiting_on,
     position: row.position,
     completedAt: row.completed_at,
@@ -156,9 +158,9 @@ export function createTask(
       db.prepare(
         `INSERT INTO task (
           id, project_id, source_note_id, source_event_id, closed_by_event_id,
-          title, description, column_status, priority, importance, due_date,
+          title, description, column_status, priority, importance, due_date, due_time,
           waiting_on, position, completed_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         input.projectId ?? null,
@@ -170,6 +172,7 @@ export function createTask(
         input.priority ?? 'medium',
         input.importance ?? 2,
         input.dueDate ?? null,
+        input.dueDate ? (input.dueTime ?? null) : null,
         input.waitingOn ?? '',
         nextPosRow.next_pos,
         completedAt,
@@ -188,11 +191,17 @@ export function createTask(
 
 export function updateTask(db: Db, input: WorkspaceInputs['taskUpdate']): WorkspaceResult<null> {
   const existing = db
-    .prepare('SELECT column_status, completed_at FROM task WHERE id = ?')
-    .get(input.id) as { column_status: TaskColumnStatus; completed_at: string | null } | undefined
+    .prepare('SELECT column_status, completed_at, due_date FROM task WHERE id = ?')
+    .get(input.id) as
+    | { column_status: TaskColumnStatus; completed_at: string | null; due_date: string | null }
+    | undefined
   if (!existing) return fail('not-found')
   if (input.projectId && !projectExists(db, input.projectId)) return fail('invalid-reference')
   if (input.topicIds && !topicsExist(db, input.topicIds)) return fail('invalid-reference')
+  if (input.dueTime) {
+    const effectiveDate = input.dueDate !== undefined ? input.dueDate : existing.due_date
+    if (!effectiveDate) return fail('invalid-reference')
+  }
 
   const now = nowIso()
   const sets: string[] = ['updated_at = ?']
@@ -231,6 +240,14 @@ export function updateTask(db: Db, input: WorkspaceInputs['taskUpdate']): Worksp
   if (input.dueDate !== undefined) {
     sets.push('due_date = ?')
     params.push(input.dueDate)
+    // Effacer la date efface l'heure ; sans nouvelle heure explicite, l'heure existante n'a plus de sens.
+    if (input.dueDate === null && input.dueTime === undefined) {
+      sets.push('due_time = NULL')
+    }
+  }
+  if (input.dueTime !== undefined) {
+    sets.push('due_time = ?')
+    params.push(input.dueTime)
   }
   if (input.waitingOn !== undefined) {
     sets.push('waiting_on = ?')

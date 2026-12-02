@@ -104,6 +104,15 @@ export default function SettingsPage() {
           />
         </Card>
 
+        <Card title={t.settings.privacy.taskRemindersTitle}>
+          <Switch
+            checked={settings.taskReminders}
+            onChange={(taskReminders) => void update({ taskReminders })}
+            label={t.settings.privacy.taskReminders}
+            description={t.settings.privacy.taskRemindersHint}
+          />
+        </Card>
+
         <AiSettingsCard />
 
         <Card title={t.settings.about.title} subtitle={t.settings.about.description}>

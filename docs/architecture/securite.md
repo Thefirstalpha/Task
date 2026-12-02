@@ -49,3 +49,10 @@ Task prend en charge deux modes d'authentification pour l'IA d'entreprise config
 
 - **Journaux locaux expurgés** : rotation automatique ; jamais de contenu d'e-mail, de texte de note, de token ou de sortie `apiKeyHelper` dans les fichiers de log.
 - **Chaîne d'approvisionnement npm** : fichier [`.npmrc`](../../.npmrc) strict (`npm >= 12`, `strict-allow-scripts=true`, `min-release-age=7`, `allow-git=none`, `allow-remote=none`, `save-exact=true`).
+
+## Rappels de tâches et détection de partage Teams (lot 2)
+
+- **Notifications côté processus principal** : `Notification` Electron est créée dans `main` (`src/main/reminders/wiring.ts`), donc hors de `setPermissionRequestHandler` (le renderer n'obtient aucune permission de notification web). Le clic ne transmet au renderer que l'identifiant de la tâche, validé par un motif UUID avant toute navigation.
+- **Script PowerShell fixe** (`src/main/reminders/sharing-detector.ts`) : le script est une constante du code, sans entrée externe, lancé par `execFile` avec un délai de 8 s et une sortie plafonnée. Il ne lit que les titres des fenêtres visibles des processus Teams ; rien n'est journalisé ni conservé.
+- **Aucun appel cloud sans réglage** : les rappels ne partent que si « Rappels de tâches » est activé **et** l'IA configurée. Sinon, le choix est fait localement, sans réseau.
+- **Données envoyées à l'IA** : titre, projet, priorité, échéance (date et heure), « en attente de », kind. Jamais les descriptions, notes, e-mails ni le contenu des sources.

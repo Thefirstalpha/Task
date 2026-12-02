@@ -40,6 +40,13 @@ import { ApiKeyHelperError, readClaudeHelper, runApiKeyHelper } from './api-key-
 import type { AiUsageFeature } from '@shared/ai/model'
 import type { AiUsageTokens } from '@shared/ai/pricing'
 import { AiClientError, callMessages } from './client'
+import {
+  buildReminderPrompt,
+  localReminderItems,
+  resolveReminderItems,
+  type ReminderItem,
+} from './reminders'
+import type { ReminderCandidate } from '../reminders/reminder-rules'
 import type { AiConfigStore } from './config-store'
 import { buildProjectDocsPrompt, resolveProjectDocProposal } from './docs'
 import {
@@ -518,6 +525,44 @@ export class AiService {
     } catch (error) {
       return { ok: false, ...AiService.failureOf(error) }
     }
+  }
+
+  /**
+   * Choisit et rédige les rappels parmi les candidats retenus par les règles locales.
+   * IA désactivée, non configurée ou en erreur : repli local, sans appel réseau.
+   */
+  async planReminders(candidates: readonly ReminderCandidate[]): Promise<ReminderItem[]> {
+    if (candidates.length === 0) return []
+    try {
+      const view = this.checkReady()
+      const prompts = buildReminderPrompt({
+        nowLabel: new Date().toLocaleString('fr-FR'),
+        candidates,
+      })
+      const credential = await this.resolveCredential(view)
+      const answer = await callMessages({
+        fetchImpl: this.fetchImpl,
+        provider: view.provider,
+        authMode: view.authMode,
+        baseUrl: view.baseUrl,
+        model: view.model,
+        credential,
+        system: prompts.system,
+        user: prompts.user,
+        maxTokens: 800,
+        jsonMode: true,
+        onUsage: (usage) => this.recordUsage('reminders', view, usage),
+      })
+      const items = resolveReminderItems(
+        extractJsonObject(answer),
+        new Set(candidates.map((c) => c.id)),
+      )
+      if (items) return items
+      logger.warn('[IA] Rappels : réponse inexploitable, repli local.')
+    } catch (error) {
+      logger.warn(`[IA] Rappels : repli local (${AiService.failureOf(error).reason}).`)
+    }
+    return localReminderItems(candidates)
   }
 
   async proposeProjectDocs(projectId: string, triggerHint?: string): Promise<AiDocProposalOutcome> {

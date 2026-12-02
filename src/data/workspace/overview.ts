@@ -13,6 +13,7 @@ import { listNotes } from './notes'
 import { listProjects } from './projects'
 import { listTasks } from './tasks'
 import { listTopics } from './topics'
+import { compareDue, formatDue } from '@shared/dates'
 
 const PRIORITY_WEIGHT: Record<TaskPriority, number> = {
   urgent: 0,
@@ -26,12 +27,8 @@ function comparePriorityTasks(a: TaskSummary, b: TaskSummary): number {
   if (byPriority !== 0) return byPriority
   const byImportance = b.importance - a.importance
   if (byImportance !== 0) return byImportance
-  if (a.dueDate && b.dueDate) {
-    const byDue = a.dueDate.localeCompare(b.dueDate)
-    if (byDue !== 0) return byDue
-  } else if (a.dueDate || b.dueDate) {
-    return a.dueDate ? -1 : 1
-  }
+  const byDue = compareDue(a, b)
+  if (byDue !== 0) return byDue
   return a.position - b.position
 }
 
@@ -141,7 +138,7 @@ export function renderWorkspaceMarkdownExport(bundle: WorkspaceExportBundle): st
     for (const task of bundle.tasks) {
       const done = task.columnStatus === 'done' ? 'x' : ' '
       const scope = task.projectId ? (projectNames.get(task.projectId) ?? 'Projet') : 'Transverse'
-      const due = task.dueDate ? ` · échéance ${task.dueDate}` : ''
+      const due = task.dueDate ? ` · échéance ${formatDue(task.dueDate, task.dueTime)}` : ''
       lines.push(`- [${done}] ${task.title} _(${scope}${due})_`)
     }
     lines.push('')

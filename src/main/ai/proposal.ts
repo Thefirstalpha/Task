@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { AI_LIMITS, type AiProposal, type AiProposalSplit } from '@shared/ai/model'
-import { isValidIsoDate } from '@shared/dates'
+import { isValidIsoDate, isValidIsoTime } from '@shared/dates'
 import { EVENT_TYPES, TASK_PRIORITIES } from '@shared/workspace/model'
 
 export interface AnalysisSource {
@@ -22,6 +22,7 @@ export interface AnalysisContext {
     columnStatus?: string
     priority?: string
     dueDate?: string | null
+    dueTime?: string | null
     waitingOn?: string | null
     description?: string
   }[]
@@ -44,7 +45,7 @@ Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour ni bloc Markd
         | {"kind":"new_project","name":"...","description":"...","aliases":["..."]}
         | {"kind":"transverse"},
   "topics":["nom exact d'un axe transverse existant"],
-  "tasks":[{"title":"...","description":"...","priority":"low|medium|high|urgent","due_date":"AAAA-MM-JJ ou null"}],
+  "tasks":[{"title":"...","description":"...","priority":"low|medium|high|urgent","due_date":"AAAA-MM-JJ ou null","due_time":"HH:MM ou null (seulement si le message donne une heure limite)"}],
   "close_task_ids":["<id d'une tâche ouverte de la liste>"]
 }]}
 
@@ -137,6 +138,7 @@ const modelSplitSchema = z.object({
         description: text(5_000),
         priority: z.enum(TASK_PRIORITIES).catch('medium'),
         due_date: z.string().nullable().optional().catch(null),
+        due_time: z.string().nullable().optional().catch(null),
       }),
     )
     .catch([]),
@@ -147,6 +149,10 @@ const modelOutputSchema = z.object({ splits: z.array(z.unknown()) })
 
 function validDateOr(value: string | null | undefined, fallback: string | null): string | null {
   return value && isValidIsoDate(value) ? value : fallback
+}
+
+function validTimeOr(value: string | null | undefined): string | null {
+  return value && isValidIsoTime(value) ? value : null
 }
 
 /**
@@ -221,6 +227,7 @@ export function resolveProposal(
           description: task.description,
           priority: task.priority,
           dueDate: validDateOr(task.due_date, null),
+          dueTime: validDateOr(task.due_date, null) ? validTimeOr(task.due_time) : null,
         })),
       closeTaskIds: [...new Set(item.close_task_ids.filter((id) => taskIds.has(id)))],
     })

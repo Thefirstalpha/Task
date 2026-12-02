@@ -17,6 +17,7 @@ import type {
   ProjectTimelineEntry,
   SearchResultItem,
   SourceItemSummary,
+  TaskReminderState,
   TaskSummary,
   TransverseCrossView,
   TransverseTopicSummary,
@@ -72,6 +73,8 @@ export interface WorkspaceOutputs {
   briefingGet: DailyBriefingSummary | null
   briefingSave: DailyBriefingSummary
   briefingsList: DailyBriefingListItem[]
+  taskRemindersList: TaskReminderState[]
+  taskRemindersRecord: null
   aiUsageRecord: null
   aiUsageSummary: AiUsageSummary
   aiChatApply: {
@@ -139,6 +142,8 @@ export const WORKSPACE_METHODS = [
   'briefingGet',
   'briefingSave',
   'briefingsList',
+  'taskRemindersList',
+  'taskRemindersRecord',
   'aiUsageRecord',
   'aiUsageSummary',
   'aiChatApply',
@@ -176,6 +181,7 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'workspaceSearch',
   'briefingGet',
   'briefingsList',
+  'taskRemindersList',
   'aiUsageSummary',
   'projectDocsList',
   'projectDocGet',

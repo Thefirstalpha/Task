@@ -12,6 +12,8 @@ export interface Settings {
   theme: ThemePreference
   /** Exclut la fenêtre des captures et partages d'écran (Windows). */
   contentProtection: boolean
+  /** Rappels horaires de tâches (IA + règles locales), désactivés par défaut. */
+  taskReminders: boolean
 }
 
 export type SettingsPatch = Partial<Omit<Settings, 'schemaVersion'>>
@@ -20,4 +22,5 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   schemaVersion: 1,
   theme: 'system',
   contentProtection: false,
+  taskReminders: false,
 })

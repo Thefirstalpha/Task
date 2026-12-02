@@ -5,7 +5,7 @@ import type {
   AiChatPageContext,
   AiChatPlan,
 } from '@shared/ai/model'
-import { isValidIsoDate } from '@shared/dates'
+import { isValidIsoDate, isValidIsoTime } from '@shared/dates'
 import { EVENT_TYPES, TASK_PRIORITIES } from '@shared/workspace/model'
 import { extractJsonObject, type AnalysisContext } from './proposal'
 
@@ -23,6 +23,7 @@ export interface ActiveProjectChatDetail {
     columnStatus: string
     priority: string
     dueDate: string | null
+    dueTime?: string | null
     waitingOn: string | null
     description: string
   }>
@@ -52,7 +53,7 @@ Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour ni bloc Markd
   "operations": [
     {"kind": "add_project_event", "project_id": "<id projet>", "event_type": "email|teams|meeting|decision|milestone|update", "occurred_at": "AAAA-MM-JJ", "title": "...", "content": "..."},
     {"kind": "complete_task", "task_id": "<id tâche ouverte>"},
-    {"kind": "create_task", "project_id": "<id projet ou null>", "title": "...", "description": "...", "priority": "low|medium|high|urgent", "due_date": "AAAA-MM-JJ ou null"},
+    {"kind": "create_task", "project_id": "<id projet ou null>", "title": "...", "description": "...", "priority": "low|medium|high|urgent", "due_date": "AAAA-MM-JJ ou null", "due_time": "HH:MM ou null (heure limite locale, seulement si l'utilisateur en parle)"},
     {"kind": "create_note", "project_id": "<id projet ou null>", "title": "...", "body_markdown": "..."},
     {"kind": "create_doc_page", "project_id": "<id projet>", "parent_id": "<id page parente ou null>", "title": "...", "body_markdown": "..."},
     {"kind": "update_doc_page", "page_id": "<id page documentation existante>", "title": "...", "body_markdown": "..."}
@@ -96,7 +97,7 @@ export function buildChatActionPrompt(
       titre: t.title,
       statut: t.columnStatus ?? 'todo',
       priorite: t.priority ?? 'medium',
-      echeance: t.dueDate ?? null,
+      echeance: t.dueDate ? (t.dueTime ? `${t.dueDate} ${t.dueTime}` : t.dueDate) : null,
       en_attente_de: t.waitingOn ?? null,
       description: t.description ? t.description.slice(0, 300) : '',
       projet: t.projectName,
@@ -121,7 +122,7 @@ export function buildChatActionPrompt(
           titre: t.title,
           statut: t.columnStatus,
           priorite: t.priority,
-          echeance: t.dueDate,
+          echeance: t.dueDate ? (t.dueTime ? `${t.dueDate} ${t.dueTime}` : t.dueDate) : null,
           en_attente_de: t.waitingOn,
           description: t.description.slice(0, 400),
         })),
@@ -198,6 +199,7 @@ const rawOpSchema = z.discriminatedUnion('kind', [
     description: shortText(5_000),
     priority: z.enum(TASK_PRIORITIES).catch('medium'),
     due_date: z.string().nullable().optional().catch(null),
+    due_time: z.string().nullable().optional().catch(null),
   }),
   z.object({
     kind: z.literal('create_note'),
@@ -303,6 +305,9 @@ export function resolveChatPlan(
       if (!data.title) continue
       const projectId = data.project_id && projectIds.has(data.project_id) ? data.project_id : null
       const dueDate = data.due_date && isValidIsoDate(data.due_date) ? data.due_date : null
+      // L'heure n'a de sens qu'avec une date ; une heure invalide ne fait pas perdre la date.
+      const dueTime =
+        dueDate && data.due_time && isValidIsoTime(data.due_time) ? data.due_time : null
       operations.push({
         kind: 'create_task',
         projectId,
@@ -310,6 +315,7 @@ export function resolveChatPlan(
         description: data.description,
         priority: data.priority,
         dueDate,
+        dueTime,
       })
     } else if (data.kind === 'create_note') {
       if (!data.title) continue
@@ -423,6 +429,7 @@ export interface BriefingContextInput {
     status: string
     priority: string
     dueDate: string | null
+    dueTime?: string | null
     waitingOn: string
     projectName: string | null
   }[]
