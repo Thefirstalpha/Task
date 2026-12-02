@@ -1,0 +1,11 @@
+pkg:
+  # Ne pas remonter les vulnérabilités des dépendances de développement uniquement.
+  include-dev-deps: false
+
+scan:
+  skip-dirs:
+    - node_modules
+    - out
+    - release
+    - coverage
+    - .git
