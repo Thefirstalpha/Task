@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
+  <title id="title">Task — poste de commandement personnel</title>
+  <desc id="desc">Bannière de Task sur fond clair, cadre au dégradé Vice Sunset, titre et sous-titre.</desc>
+  <defs>
+    <linearGradient id="sunset" x1="24" y1="0" x2="1256" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d9480f" />
+      <stop offset="0.52" stop-color="#d0156a" />
+      <stop offset="1" stop-color="#7c3aed" />
+    </linearGradient>
+    <linearGradient id="sunsetText" x1="100" y1="0" x2="620" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d9480f" />
+      <stop offset="0.52" stop-color="#d0156a" />
+      <stop offset="1" stop-color="#7c3aed" />
+    </linearGradient>
+  </defs>
+
+  <!-- Fond de page de l'application -->
+  <rect width="1280" height="320" fill="#f8f8f8" />
+
+  <!-- Carte : surface blanche, contour dégradé, comme la classe tk-card accent de l'application -->
+  <rect x="24" y="24" width="1232" height="272" rx="16" fill="#ffffff" stroke="url(#sunset)" stroke-width="2" />
+  <rect x="24" y="24" width="1232" height="4" rx="2" fill="url(#sunset)" />
+
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="100" y="168" font-size="104" font-weight="700" fill="url(#sunsetText)">Task</text>
+    <rect x="104" y="192" width="120" height="3" rx="1.5" fill="url(#sunset)" />
+    <text x="100" y="238" font-size="30" font-weight="600" fill="#1f1f1f">Poste de commandement personnel</text>
+    <text x="100" y="272" font-size="21" fill="#4d4d4d">Projets, notes, tâches, e-mails et IA — locaux, chiffrés, validés par toi</text>
+  </g>
+
+  <!-- Horizon discret à droite -->
+  <g fill="none" stroke="url(#sunset)" stroke-width="3" stroke-linecap="round" opacity="0.9">
+    <line x1="900" y1="170" x2="1190" y2="170" />
+    <line x1="940" y1="196" x2="1150" y2="196" />
+    <line x1="980" y1="222" x2="1110" y2="222" />
+  </g>
+</svg>
