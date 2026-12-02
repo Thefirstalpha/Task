@@ -138,3 +138,13 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - Dans l'éditeur riche, la ligne affichée devient une zone `role="button"` (et non `<button>`) pour pouvoir contenir des liens ; cliquer sur un lien l'ouvre sans passer la ligne en édition.
 - **Conséquences** : les liens de travail s'ouvrent dans le navigateur avec la session SSO de l'utilisateur ; l'URL cible est visible au survol avant le clic. Les liens `http:` et autres schémas restent non cliquables.
 
+## ADR-017 — Historique des versions de la documentation alimenté par triggers SQL
+
+- **Statut** : acceptée (2026-12-02).
+- **Contexte** : une page de documentation pouvait être réécrite intégralement par l'IA (bulle conversationnelle ou proposition de la vue doc) ou par l'utilisateur, sans aucun moyen de retrouver une version antérieure ; une validation trop rapide ou un enregistrement par-dessus une modification était irréversible.
+- **Décision** :
+  - Nouvelle table `project_doc_revision` (schéma v6) qui fige chaque état (titre + corps) d'une page, alimentée par des **triggers SQLite** plutôt que par le code applicatif, pour couvrir sans oubli les trois chemins d'écriture (`projectDocUpdate`, `projectDocProposalApply`, `aiChatApply`) et les futurs.
+  - Seuls les changements effectifs du titre ou du contenu créent une version ; l'auteur (`user` / `ai`) est déduit du drapeau `ai_suggested` déjà maintenu par chaque écrivain.
+  - Identifiant entier auto-incrémenté (les triggers ne peuvent pas générer d'UUIDv7) : il ne sort pas du domaine documentation et sert d'ordre chronologique fiable.
+  - Consultation en lecture seule (`projectDocRevisionsList`, `DocHistoryDialog`) avec diff par rapport à la version précédente via `TextDiffView` (ADR-015). Les révisions suivent la page (suppression en cascade) et restent dans la base chiffrée locale.
+- **Conséquences** : toute modification de documentation, en particulier celles de l'IA, devient traçable et consultable a posteriori. Pas de restauration ni de politique de rétention à ce stade : la volumétrie (texte Markdown) reste faible pour un usage individuel ; une purge ou une restauration pourront faire l'objet d'une ADR ultérieure si le besoin est validé.

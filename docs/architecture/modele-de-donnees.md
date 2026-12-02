@@ -64,3 +64,7 @@ erDiagram
 - **Documentation structurée par projet (`ProjectDocPage`, `ProjectDocProposal`, schéma v5)** :
   - `project_doc_page` : pages hiérarchiques rattachées à un projet (`parent_id` auto-référentiel avec `ON DELETE SET NULL`, `title`, `body_markdown`, `position`, `ai_suggested`), indexées en plein texte dans `search_index` (`kind = 'doc'`) via triggers SQLite FTS5.
   - `project_doc_proposal` : file d'attente de proposition IA par projet (`proposal_json`, `model`, `created_at`), jamais appliquée sans validation explicite de l'utilisateur (`projectDocProposalApply`).
+- **Historique des pages de documentation (`ProjectDocRevision`, schéma v6)** :
+  - `project_doc_revision` : une ligne par état successif d'une page (`page_id` avec `ON DELETE CASCADE`, `title`, `body_markdown`, `origin` ∈ `user` | `ai`, `recorded_at` = `updated_at` de la page), identifiant entier auto-incrémenté qui fixe l'ordre chronologique.
+  - Alimentée **uniquement par triggers SQL** (`AFTER INSERT`, `AFTER UPDATE OF title, body_markdown` lorsque l'un des deux change réellement) : tous les écrivains sont couverts (éditeur, `projectDocProposalApply`, `aiChatApply`). Les déplacements (`parent_id`, `position`) ne créent pas de version. `origin` est déduit de `ai_suggested` de la page après écriture.
+  - La révision la plus récente correspond toujours à la version actuelle ; la migration v6 initialise une révision par page existante. Lecture seule via `projectDocRevisionsList { pageId }` (plus récente d'abord) ; pas de restauration ni de purge à ce stade.

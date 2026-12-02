@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { cx } from '../../lib/cx'
 import { Button } from './Button'
 
 interface DialogProps {
@@ -7,10 +8,19 @@ interface DialogProps {
   onClose: () => void
   title: string
   subtitle?: string
+  /** `wide` : contenu dense (diff, comparaison côte à côte). */
+  size?: 'default' | 'wide'
   children: ReactNode
 }
 
-export function Dialog({ open, onClose, title, subtitle, children }: DialogProps) {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  subtitle,
+  size = 'default',
+  children,
+}: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -33,7 +43,10 @@ export function Dialog({ open, onClose, title, subtitle, children }: DialogProps
       onClick={(event) => {
         if (event.target === ref.current) onClose()
       }}
-      className="tk-card tk-card--accent m-auto w-full max-w-xl p-0 text-fg backdrop:bg-black/55"
+      className={cx(
+        'tk-card tk-card--accent m-auto w-full p-0 text-fg backdrop:bg-black/55',
+        size === 'wide' ? 'max-w-4xl' : 'max-w-xl',
+      )}
     >
       <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
         <div className="min-w-0">

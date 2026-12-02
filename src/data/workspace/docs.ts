@@ -84,6 +84,42 @@ export function getProjectDoc(
   return row ? ok(toDocPageSummary(row)) : fail('not-found')
 }
 
+interface DocRevisionRow {
+  id: number
+  page_id: string
+  title: string
+  body_markdown: string
+  origin: 'user' | 'ai'
+  recorded_at: string
+}
+
+/** Historique des versions d'une page, de la plus récente (= version actuelle) à la plus ancienne. */
+export function listProjectDocRevisions(
+  db: Db,
+  input: WorkspaceInput<'projectDocRevisionsList'>,
+): WorkspaceResult<WorkspaceOutput<'projectDocRevisionsList'>> {
+  const exists = db.prepare('SELECT 1 FROM project_doc_page WHERE id = ?').get(input.pageId)
+  if (!exists) return fail('not-found')
+  const rows = db
+    .prepare(
+      `SELECT id, page_id, title, body_markdown, origin, recorded_at
+       FROM project_doc_revision
+       WHERE page_id = ?
+       ORDER BY id DESC`,
+    )
+    .all(input.pageId) as DocRevisionRow[]
+  return ok(
+    rows.map((row) => ({
+      id: row.id,
+      pageId: row.page_id,
+      title: row.title,
+      bodyMarkdown: row.body_markdown,
+      origin: row.origin,
+      recordedAt: row.recorded_at,
+    })),
+  )
+}
+
 export function createProjectDoc(
   db: Db,
   input: WorkspaceInput<'projectDocCreate'>,

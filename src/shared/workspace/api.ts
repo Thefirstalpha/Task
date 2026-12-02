@@ -5,6 +5,7 @@ import type { AiDocProposal, AiProposal, DailyBriefingSummary } from '../ai/mode
 import type {
   NoteSummary,
   ProjectDocPageSummary,
+  ProjectDocRevision,
   ProjectEventSummary,
   ProjectSummary,
   ProjectTimelineEntry,
@@ -74,6 +75,7 @@ export interface WorkspaceOutputs {
   }
   projectDocsList: ProjectDocPageSummary[]
   projectDocGet: ProjectDocPageSummary
+  projectDocRevisionsList: ProjectDocRevision[]
   projectDocCreate: { id: string }
   projectDocUpdate: null
   projectDocDelete: null
@@ -130,6 +132,7 @@ export const WORKSPACE_METHODS = [
   'aiChatApply',
   'projectDocsList',
   'projectDocGet',
+  'projectDocRevisionsList',
   'projectDocCreate',
   'projectDocUpdate',
   'projectDocDelete',
@@ -162,6 +165,7 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'briefingGet',
   'projectDocsList',
   'projectDocGet',
+  'projectDocRevisionsList',
   'projectDocProposalGet',
 ])
 

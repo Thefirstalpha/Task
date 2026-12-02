@@ -178,6 +178,17 @@ export interface ProjectDocPageSummary {
   updatedAt: string
 }
 
+/** Version figée d'une page de doc (titre + corps), enregistrée à chaque modification de contenu. */
+export interface ProjectDocRevision {
+  id: number
+  pageId: string
+  title: string
+  bodyMarkdown: string
+  /** Auteur de la modification : l'utilisateur (éditeur) ou l'IA (proposition / assistant validés). */
+  origin: 'user' | 'ai'
+  recordedAt: string
+}
+
 export interface SearchResultItem {
   kind: SearchResultKind
   id: string

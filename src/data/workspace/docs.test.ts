@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PALETTE } from '@shared/workspace/palette'
 import { closeDatabase, DATABASE_KEY_BYTES, openEncryptedDatabase, type Db } from '../db/connection'
-import { migrate } from '../db/migrations'
+import { MIGRATIONS, migrate } from '../db/migrations'
 import { dispatchWorkspace } from './dispatch'
 
 describe('Documentation structurée par projet', () => {
@@ -152,5 +152,98 @@ describe('Documentation structurée par projet', () => {
     const cleared = dispatchWorkspace(db, 'projectDocProposalGet', { projectId: p.value.id })
     if (!cleared.ok) throw new Error('cleared failed')
     expect(cleared.value).toBeNull()
+  })
+
+  it('historise chaque version du contenu, quel que soit l’auteur', () => {
+    const p = dispatchWorkspace(db, 'projectCreate', { name: 'Historique', color: PALETTE[2] })
+    if (!p.ok) throw new Error('projectCreate failed')
+    const parent = dispatchWorkspace(db, 'projectDocCreate', {
+      projectId: p.value.id,
+      title: 'Racine',
+    })
+    const page = dispatchWorkspace(db, 'projectDocCreate', {
+      projectId: p.value.id,
+      title: 'Glossaire',
+      bodyMarkdown: 'v1',
+    })
+    if (!parent.ok || !page.ok) throw new Error('projectDocCreate failed')
+
+    expect(
+      dispatchWorkspace(db, 'projectDocUpdate', { id: page.value.id, bodyMarkdown: 'v2' }).ok,
+    ).toBe(true)
+    // Déplacement ou contenu identique : pas de nouvelle version.
+    dispatchWorkspace(db, 'projectDocUpdate', {
+      id: page.value.id,
+      parentId: parent.value.id,
+      title: 'Glossaire',
+      bodyMarkdown: 'v2',
+    })
+    expect(
+      dispatchWorkspace(db, 'aiChatApply', {
+        operations: [
+          {
+            kind: 'update_doc_page',
+            pageId: page.value.id,
+            title: 'Glossaire IA',
+            bodyMarkdown: 'v3',
+          },
+        ],
+      }).ok,
+    ).toBe(true)
+
+    const revisions = dispatchWorkspace(db, 'projectDocRevisionsList', { pageId: page.value.id })
+    if (!revisions.ok) throw new Error('projectDocRevisionsList failed')
+    expect(revisions.value.map((r) => [r.title, r.bodyMarkdown, r.origin])).toEqual([
+      ['Glossaire IA', 'v3', 'ai'],
+      ['Glossaire', 'v2', 'user'],
+      ['Glossaire', 'v1', 'user'],
+    ])
+
+    dispatchWorkspace(db, 'projectDocDelete', { id: page.value.id })
+    expect(dispatchWorkspace(db, 'projectDocRevisionsList', { pageId: page.value.id }).ok).toBe(
+      false,
+    )
+    const orphans = db
+      .prepare('SELECT COUNT(*) AS n FROM project_doc_revision WHERE page_id = ?')
+      .get(page.value.id) as { n: number }
+    expect(orphans.n).toBe(0)
+  })
+})
+
+describe('Migration v6 : historique des pages de doc', () => {
+  it('initialise une première version pour les pages existantes', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'task-docs-v6-'))
+    const db = openEncryptedDatabase(
+      join(directory, 'task.sqlite'),
+      randomBytes(DATABASE_KEY_BYTES),
+      {
+        create: true,
+      },
+    )
+    try {
+      migrate(db, MIGRATIONS.slice(0, 5))
+      const p = dispatchWorkspace(db, 'projectCreate', { name: 'Ancien', color: PALETTE[0] })
+      if (!p.ok) throw new Error('projectCreate failed')
+      const page = dispatchWorkspace(db, 'projectDocCreate', {
+        projectId: p.value.id,
+        title: 'Existante',
+        bodyMarkdown: 'Contenu d’avant la v6',
+      })
+      if (!page.ok) throw new Error('projectDocCreate failed')
+
+      migrate(db)
+
+      const revisions = dispatchWorkspace(db, 'projectDocRevisionsList', { pageId: page.value.id })
+      if (!revisions.ok) throw new Error('projectDocRevisionsList failed')
+      expect(revisions.value).toHaveLength(1)
+      expect(revisions.value[0]).toMatchObject({
+        title: 'Existante',
+        bodyMarkdown: 'Contenu d’avant la v6',
+        origin: 'user',
+      })
+    } finally {
+      closeDatabase(db)
+      await rm(directory, { recursive: true, force: true })
+    }
   })
 })

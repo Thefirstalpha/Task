@@ -5,6 +5,7 @@ import {
   Check,
   FilePlus2,
   FolderPlus,
+  History,
   Loader2,
   Sparkles,
   Trash2,
@@ -18,6 +19,7 @@ import { RichMarkdownEditor } from '../../components/RichMarkdownEditor'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { DocHistoryDialog } from './DocHistoryDialog'
 import { useAiConfig } from '../../lib/ai'
 import { cx } from '../../lib/cx'
 import { queryClient, useWorkspaceMutation, useWorkspaceQuery } from '../../lib/workspace'
@@ -443,6 +445,7 @@ export function DocPageEditor({
   // modification venue d'ailleurs (assistant IA, proposition appliquée…) pendant l'édition.
   const [basePage, setBasePage] = useState(page)
   const [externalChange, setExternalChange] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   const matches = (ref: ProjectDocPageSummary) =>
     title === ref.title && parentId === ref.parentId && bodyMarkdown === ref.bodyMarkdown
@@ -529,7 +532,12 @@ export function DocPageEditor({
         >
           {saving ? 'Enregistrement…' : 'Enregistrer'}
         </Button>
+        <Button variant="ghost" onClick={() => setHistoryOpen(true)}>
+          <History size={14} aria-hidden />
+          Historique
+        </Button>
       </div>
+      <DocHistoryDialog page={page} open={historyOpen} onClose={() => setHistoryOpen(false)} />
 
       <RichMarkdownEditor
         value={bodyMarkdown}
