@@ -30,10 +30,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: npm
 
       - name: Mettre à jour npm (>= 12.2 pour .npmrc)
         run: npm install -g "npm@^12.2.0"
+
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: linux-npm-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            linux-npm-
 
       - name: Installer les dépendances
         run: npm ci --ignore-scripts
