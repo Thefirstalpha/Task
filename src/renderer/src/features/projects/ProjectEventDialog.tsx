@@ -1,3 +1,4 @@
+import { Loader2, Sparkles } from 'lucide-react'
 import { useId, useState } from 'react'
 import { todayIsoDate } from '@shared/dates'
 import {
@@ -6,10 +7,13 @@ import {
   type ProjectEventSummary,
   type TransverseTopicSummary,
 } from '@shared/workspace/model'
+import { TextDiffView } from '../../components/TextDiffView'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { TopicPicker } from '../../components/ui/TopicPicker'
 import { useT } from '../../i18n'
+import { useAiConfig } from '../../lib/ai'
+import { getApi } from '../../lib/api'
 import { useWorkspaceMutation, workspaceErrorCode } from '../../lib/workspace'
 
 interface ProjectEventDialogProps {
@@ -64,6 +68,27 @@ function ProjectEventForm({
   const [content, setContent] = useState(event?.content ?? '')
   const [topicIds, setTopicIds] = useState<string[]>(event?.topicIds ?? [])
   const [error, setError] = useState<string | null>(null)
+  const aiConfig = useAiConfig()
+  const [reformatting, setReformatting] = useState(false)
+  const [reformatProposal, setReformatProposal] = useState<string | null>(null)
+  const [reformatError, setReformatError] = useState<string | null>(null)
+
+  // Reformatage du contenu du fait par l'IA, avec le contexte du projet : proposition à relire.
+  const reformatWithAi = async () => {
+    setReformatting(true)
+    setReformatError(null)
+    try {
+      const outcome = await getApi().ai.reformatNote({
+        projectId,
+        title: title.trim() || 'Fait consigné',
+        bodyMarkdown: content,
+      })
+      if (outcome.ok) setReformatProposal(outcome.markdown)
+      else setReformatError(t.ai.errors[outcome.reason])
+    } finally {
+      setReformatting(false)
+    }
+  }
 
   const createEvent = useWorkspaceMutation('projectEventCreate')
   const updateEvent = useWorkspaceMutation('projectEventUpdate')
@@ -202,6 +227,55 @@ function ProjectEventForm({
           onChange={(e) => setContent(e.target.value)}
           className="w-full rounded-md border border-border-strong bg-surface-2 p-2.5 text-sm text-fg"
         />
+        <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
+          {reformatError ? (
+            <p role="alert" className="mr-auto text-xs text-danger">
+              {reformatError}
+            </p>
+          ) : null}
+          <Button
+            variant="ghost"
+            disabled={reformatting || !aiConfig?.ready || content.trim() === ''}
+            title={
+              aiConfig?.ready
+                ? 'Reformate le contenu avec le contexte du projet (proposition à relire)'
+                : 'Configure l’IA dans les paramètres pour reformater un fait'
+            }
+            onClick={() => void reformatWithAi()}
+          >
+            {reformatting ? (
+              <Loader2 size={13} className="animate-spin" aria-hidden />
+            ) : (
+              <Sparkles size={13} aria-hidden />
+            )}
+            {reformatting ? 'Reformatage…' : 'Reformater avec l’IA'}
+          </Button>
+        </div>
+        {reformatProposal !== null ? (
+          <div className="mt-2 grid gap-2 rounded-md border border-border-strong p-2.5">
+            <p className="text-xs font-semibold text-fg">Proposition de reformatage</p>
+            <TextDiffView
+              before={content}
+              after={reformatProposal}
+              context={2}
+              className="max-h-48"
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setReformatProposal(null)}>
+                Rejeter
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setContent(reformatProposal)
+                  setReformatProposal(null)
+                }}
+              >
+                Appliquer au contenu
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {topics.length > 0 ? (

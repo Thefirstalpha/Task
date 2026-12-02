@@ -56,3 +56,13 @@ Task prend en charge deux modes d'authentification pour l'IA d'entreprise config
 - **Script PowerShell fixe** (`src/main/reminders/sharing-detector.ts`) : le script est une constante du code, sans entrée externe, lancé par `execFile` avec un délai de 8 s et une sortie plafonnée. Il ne lit que les titres des fenêtres visibles des processus Teams ; rien n'est journalisé ni conservé.
 - **Aucun appel cloud sans réglage** : les rappels ne partent que si « Rappels de tâches » est activé **et** l'IA configurée. Sinon, le choix est fait localement, sans réseau.
 - **Données envoyées à l'IA** : titre, projet, priorité, échéance (date et heure), « en attente de », kind. Jamais les descriptions, notes, e-mails ni le contenu des sources.
+
+## Images jointes envoyées à l'IA (opt-in)
+
+- Une image jointe quitte la machine **uniquement** si « Analyse des images par l’IA » est activé dans les réglages **et** si l'utilisateur lance une analyse de cette source. Le réglage est désactivé par défaut et son texte le dit explicitement.
+- Limites : au plus 4 images par analyse, chacune au plus 5 Mio (au-delà l'API fournisseur la refuse) ; les images ignorées restent locales et sont signalées.
+- Les octets sont lus depuis le stockage local chiffré de l'application, jamais depuis un chemin fourni par le renderer.
+
+## Reformatage de note (envoi au fournisseur)
+
+- Déclenché uniquement par le bouton « Reformater avec l’IA » et seulement si l'IA est configurée. Transmis : le titre, le brouillon de la note (au plus 20 000 caractères), et le contexte du projet rattaché (nom, code, alias, description tronquée, titres de documentation, titres des tâches ouvertes). Aucune pièce jointe ni autre projet n'est envoyé.

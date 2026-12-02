@@ -10,6 +10,7 @@ export const settingsFileSchema = z.object({
   theme: z.enum(THEME_PREFERENCES).catch(DEFAULT_SETTINGS.theme),
   contentProtection: z.boolean().catch(DEFAULT_SETTINGS.contentProtection),
   taskReminders: z.boolean().catch(DEFAULT_SETTINGS.taskReminders),
+  aiImageAnalysis: z.boolean().catch(DEFAULT_SETTINGS.aiImageAnalysis),
 }) satisfies z.ZodType<Settings>
 
 /**
@@ -19,4 +20,5 @@ export const settingsPatchSchema = z.strictObject({
   theme: z.enum(THEME_PREFERENCES).optional(),
   contentProtection: z.boolean().optional(),
   taskReminders: z.boolean().optional(),
+  aiImageAnalysis: z.boolean().optional(),
 }) satisfies z.ZodType<SettingsPatch>

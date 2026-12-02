@@ -7,6 +7,7 @@ import {
   type ParsedIngestionResult,
 } from '@shared/ingestion/model'
 import { parseDocxBytes } from './docx'
+import { parseCsvBytes, parseXlsxBytes } from './spreadsheet'
 import { parseEmlBytes, parseEmailDateToIso, parseParticipants } from './eml'
 import {
   deriveTitleFromText,
@@ -33,6 +34,10 @@ export function inferMimeFromFilename(
       return 'application/pdf'
     case '.docx':
       return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    case '.xlsx':
+      return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    case '.csv':
+      return 'text/csv'
     case '.txt':
       return 'text/plain'
     case '.md':
@@ -76,6 +81,12 @@ async function extractAttachmentText(att: ParsedAttachment, depth: number): Prom
     }
     if (ext === '.docx') {
       return parseDocxBytes(att.bytes).slice(0, 100_000)
+    }
+    if (ext === '.xlsx') {
+      return parseXlsxBytes(att.bytes).slice(0, 100_000)
+    }
+    if (ext === '.csv') {
+      return parseCsvBytes(att.bytes).slice(0, 100_000)
     }
     if (ext === '.eml' || att.mimeType === 'message/rfc822') {
       return parseEmlBytes(att.bytes, att.filename).rawText.slice(0, 100_000)
@@ -190,6 +201,28 @@ export async function parseIngestedPayload(
           mimeType: mime,
           bytes,
           extractedText: text.slice(0, 100_000),
+        },
+      ],
+    }
+  }
+
+  if (ext === '.xlsx' || ext === '.csv') {
+    const table = ext === '.xlsx' ? parseXlsxBytes(bytes) : parseCsvBytes(bytes)
+    if (!table.trim()) throw new Error('Tableur vide')
+    return {
+      kind: 'document',
+      title: fileName.replace(/\.(xlsx|csv)$/i, '').slice(0, 200) || 'Tableur',
+      senderOrAuthor: '',
+      participants: [],
+      occurredAt: todayIsoDate(),
+      rawText: table.slice(0, 1_000_000),
+      externalRef: fileName.slice(0, 480),
+      attachments: [
+        {
+          filename: fileName.slice(0, 180),
+          mimeType: mime,
+          bytes,
+          extractedText: table.slice(0, 100_000),
         },
       ],
     }

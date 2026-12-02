@@ -43,6 +43,12 @@ export const aiBriefingGenerateSchema = z.strictObject({
   force: z.boolean().optional(),
 })
 
+export const aiReformatNoteSchema = z.strictObject({
+  projectId: idSchema.nullable(),
+  title: z.string().max(200),
+  bodyMarkdown: z.string().min(1).max(200_000),
+})
+
 export const aiProjectDocsPromptSchema = z.strictObject({
   projectId: idSchema,
   triggerHint: z.string().trim().max(500).optional(),

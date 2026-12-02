@@ -76,6 +76,8 @@ export type AiFailureReason =
   | 'vault-unavailable'
   | 'not-found'
   | 'empty-source'
+  | 'images-disabled'
+  | 'images-unavailable'
 
 export type AiTestOutcome = { ok: true } | { ok: false; reason: AiFailureReason; detail?: string }
 
@@ -205,6 +207,7 @@ export const AI_USAGE_FEATURES = [
   'briefing',
   'docs',
   'reminders',
+  'notes',
 ] as const
 export type AiUsageFeature = (typeof AI_USAGE_FEATURES)[number]
 
@@ -228,6 +231,10 @@ export interface AiUsageSummary {
   monthByFeature: (AiUsageTotals & { feature: AiUsageFeature })[]
   monthByModel: (AiUsageTotals & { model: string })[]
 }
+
+/** Reformatage d'une note par l'IA : proposition à relire, jamais enregistrée directement. */
+export type AiReformatOutcome =
+  { ok: true; markdown: string } | { ok: false; reason: AiFailureReason; detail?: string }
 
 export type AiBriefingOutcome =
   | { ok: true; briefing: DailyBriefingSummary }

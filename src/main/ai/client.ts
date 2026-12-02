@@ -58,6 +58,8 @@ export interface MessagesRequest {
   fetchImpl?: typeof fetch
   /** Tokens facturés par le fournisseur pour cet appel (si la réponse les indique). */
   onUsage?: (usage: AiUsageTokens) => void
+  /** Images jointes au message utilisateur (base64, types MIME image/*). */
+  images?: readonly { mimeType: string; data: string }[]
 }
 
 function tokenCount(source: unknown, key: string): number {
@@ -208,7 +210,17 @@ export async function callMessages(request: MessagesRequest): Promise<string> {
     provider === 'google'
       ? {
           systemInstruction: { parts: [{ text: request.system }] },
-          contents: [{ role: 'user', parts: [{ text: request.user }] }],
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                ...(request.images ?? []).map((image) => ({
+                  inlineData: { mimeType: image.mimeType, data: image.data },
+                })),
+                { text: request.user },
+              ],
+            },
+          ],
           generationConfig: {
             maxOutputTokens: request.maxTokens,
             ...(request.jsonMode ? { responseMimeType: 'application/json' } : {}),
@@ -218,7 +230,20 @@ export async function callMessages(request: MessagesRequest): Promise<string> {
           model: request.model,
           max_tokens: request.maxTokens,
           system: request.system,
-          messages: [{ role: 'user', content: request.user }],
+          messages: [
+            {
+              role: 'user',
+              content: request.images?.length
+                ? [
+                    ...request.images.map((image) => ({
+                      type: 'image',
+                      source: { type: 'base64', media_type: image.mimeType, data: image.data },
+                    })),
+                    { type: 'text', text: request.user },
+                  ]
+                : request.user,
+            },
+          ],
         }
 
   const fetchImpl = request.fetchImpl ?? fetch

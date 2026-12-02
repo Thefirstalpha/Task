@@ -14,6 +14,8 @@ export interface Settings {
   contentProtection: boolean
   /** Rappels horaires de tâches (IA + règles locales), désactivés par défaut. */
   taskReminders: boolean
+  /** Envoie les images jointes à l'IA pour en extraire le texte et les tableaux (hors de la machine). */
+  aiImageAnalysis: boolean
 }
 
 export type SettingsPatch = Partial<Omit<Settings, 'schemaVersion'>>
@@ -23,4 +25,5 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   theme: 'system',
   contentProtection: false,
   taskReminders: false,
+  aiImageAnalysis: false,
 })

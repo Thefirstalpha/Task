@@ -10,6 +10,7 @@ import type {
   AiConfigView,
   AiDocProposal,
   AiDocProposalOutcome,
+  AiReformatOutcome,
   AiFailureReason,
   AiProposal,
   AiTestOutcome,
@@ -38,6 +39,7 @@ import {
 } from './assistant'
 import { ApiKeyHelperError, readClaudeHelper, runApiKeyHelper } from './api-key-helper'
 import type { AiUsageFeature } from '@shared/ai/model'
+import { buildReformatPrompt, resolveReformattedNote, type NoteReformatContext } from './notes'
 import type { AiUsageTokens } from '@shared/ai/pricing'
 import { AiClientError, callMessages } from './client'
 import {
@@ -63,6 +65,24 @@ interface AiServiceDependencies {
   claudeSettingsPath?: string
   /** Implémentation HTTP des appels fournisseur (pile réseau Chromium en production). */
   fetchImpl?: typeof fetch
+  /** Lit une image jointe (data URL) à partir de sa référence de stockage locale. */
+  readImage?: (storageRef: string) => Promise<string | null>
+  /** Réglage « analyse des images » : faux par défaut, les images restent alors locales. */
+  isImageAnalysisEnabled?: () => boolean
+}
+
+/** Au-delà, l'API fournisseur refuse l'image : on ne la joint pas. */
+const MAX_IMAGE_FOR_AI_BYTES = 5 * 1024 * 1024
+const MAX_IMAGES_PER_ANALYSIS = 4
+const IMAGE_ANALYSIS_HINT =
+  'Les images jointes sont des captures de documents, souvent des tableaux. Lis-les, reproduis leur texte et leurs tableaux dans le contenu, puis analyse-les comme le reste de la source.'
+
+function parseImageDataUrl(dataUrl: string): { mimeType: string; data: string } | null {
+  const match = /^data:(image\/[a-z+.-]+);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl)
+  if (!match?.[1] || !match[2]) return null
+  const size = Math.floor((match[2].length * 3) / 4)
+  if (size > MAX_IMAGE_FOR_AI_BYTES) return null
+  return { mimeType: match[1].toLowerCase(), data: match[2] }
 }
 
 function unwrap<T>(result: WorkspaceResult<T>): T {
@@ -80,11 +100,22 @@ export class AiService {
   private readonly vault: AiServiceDependencies['vault']
   private readonly claudeSettingsPath: string
   private readonly fetchImpl: typeof fetch | undefined
+  private readonly readImage: AiServiceDependencies['readImage']
+  private readonly isImageAnalysisEnabled: () => boolean
 
-  constructor({ config, vault, claudeSettingsPath, fetchImpl }: AiServiceDependencies) {
+  constructor({
+    config,
+    vault,
+    claudeSettingsPath,
+    fetchImpl,
+    readImage,
+    isImageAnalysisEnabled,
+  }: AiServiceDependencies) {
     this.config = config
     this.vault = vault
     this.fetchImpl = fetchImpl
+    this.readImage = readImage
+    this.isImageAnalysisEnabled = isImageAnalysisEnabled ?? (() => false)
     this.claudeSettingsPath = claudeSettingsPath ?? join(homedir(), '.claude', 'settings.json')
   }
 
@@ -214,6 +245,27 @@ export class AiService {
   }
 
   /**
+   * Images jointes à envoyer au fournisseur, seulement si le réglage l'autorise. `skipped` compte
+   * celles qui restent locales (réglage désactivé, trop grandes, illisibles).
+   */
+  private async imagesForAnalysis(
+    source: SourceItemSummary,
+  ): Promise<{ images: { mimeType: string; data: string }[]; skipped: number }> {
+    const attachments = source.attachments.filter((attachment) => attachment.isImage)
+    if (attachments.length === 0) return { images: [], skipped: 0 }
+    if (!this.isImageAnalysisEnabled() || !this.readImage) {
+      return { images: [], skipped: attachments.length }
+    }
+    const images: { mimeType: string; data: string }[] = []
+    for (const attachment of attachments.slice(0, MAX_IMAGES_PER_ANALYSIS)) {
+      const dataUrl = await this.readImage(attachment.storageRef)
+      const parsed = dataUrl ? parseImageDataUrl(dataUrl) : null
+      if (parsed) images.push(parsed)
+    }
+    return { images, skipped: attachments.length - images.length }
+  }
+
+  /**
    * Analyse une source déjà ingérée et enregistre la proposition (à valider). Seul le texte est
    * transmis (les images ne sont pas envoyées) : contenu de la source, projets, tâches ouvertes.
    */
@@ -229,14 +281,24 @@ export class AiService {
         .filter((value) => value.trim() !== '')
         .join('\n\n')
       const rawText = [source.rawText, attachmentText].filter((v) => v.trim() !== '').join('\n\n')
-      if (!rawText.trim() && !source.title.trim()) throw new AiClientError('empty-source')
+      const { images, skipped } = await this.imagesForAnalysis(source)
+      if (!rawText.trim() && !source.title.trim() && images.length === 0) {
+        if (skipped > 0) {
+          throw new AiClientError(
+            this.isImageAnalysisEnabled() ? 'images-unavailable' : 'images-disabled',
+          )
+        }
+        throw new AiClientError('empty-source')
+      }
 
       const context = await this.buildContext()
       const prompts = buildAnalysisPrompt({ ...source, rawText }, context)
+      if (images.length > 0) prompts.system = `${prompts.system}\n\n${IMAGE_ANALYSIS_HINT}`
       const credential = await this.resolveCredential(view)
       const answer = await callMessages({
         fetchImpl: this.fetchImpl,
         onUsage: (usage) => this.recordUsage('analysis', view, usage),
+        images,
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,
@@ -563,6 +625,73 @@ export class AiService {
       logger.warn(`[IA] Rappels : repli local (${AiService.failureOf(error).reason}).`)
     }
     return localReminderItems(candidates)
+  }
+
+  /**
+   * Reformate une note avec le contexte du projet. Proposition seulement : l'appelant affiche la
+   * version reformatée et l'utilisateur décide de l'appliquer.
+   */
+  async reformatNote(input: {
+    projectId: string | null
+    title: string
+    bodyMarkdown: string
+  }): Promise<AiReformatOutcome> {
+    try {
+      if (this.vault.status().state !== 'ready') throw new AiClientError('vault-unavailable')
+      const view = this.checkReady()
+      const context = await this.noteContext(input.projectId)
+      const prompts = buildReformatPrompt({
+        title: input.title,
+        bodyMarkdown: input.bodyMarkdown,
+        context,
+      })
+      const credential = await this.resolveCredential(view)
+      const answer = await callMessages({
+        fetchImpl: this.fetchImpl,
+        onUsage: (usage) => this.recordUsage('notes', view, usage),
+        provider: view.provider,
+        authMode: view.authMode,
+        baseUrl: view.baseUrl,
+        model: view.model,
+        credential,
+        system: prompts.system,
+        user: prompts.user,
+        maxTokens: 8192,
+        jsonMode: true,
+      })
+      const markdown = resolveReformattedNote(extractJsonObject(answer), input.bodyMarkdown)
+      if (!markdown) throw new AiClientError('invalid-output')
+      return { ok: true, markdown }
+    } catch (error) {
+      return { ok: false, ...AiService.failureOf(error) }
+    }
+  }
+
+  /** Contexte projet pour la reformulation : rien si la note n'est rattachée à aucun projet. */
+  private async noteContext(projectId: string | null): Promise<NoteReformatContext> {
+    const empty: NoteReformatContext = {
+      projectName: null,
+      projectCode: null,
+      projectAliases: [],
+      projectDescription: '',
+      docTitles: [],
+      openTaskTitles: [],
+    }
+    if (!projectId) return empty
+    const [project, docs, tasks] = await Promise.all([
+      this.vault.workspace('projectGet', { id: projectId }),
+      this.vault.workspace('projectDocsList', { projectId }),
+      this.vault.workspace('tasksList', { projectId, includeDone: false }),
+    ])
+    if (!project.ok) return empty
+    return {
+      projectName: project.value.name,
+      projectCode: project.value.code,
+      projectAliases: project.value.aliases,
+      projectDescription: project.value.description,
+      docTitles: docs.ok ? docs.value.map((doc) => doc.title) : [],
+      openTaskTitles: tasks.ok ? tasks.value.map((task) => task.title) : [],
+    }
   }
 
   async proposeProjectDocs(projectId: string, triggerHint?: string): Promise<AiDocProposalOutcome> {

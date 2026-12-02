@@ -28,6 +28,10 @@ export const fr = {
       'vault-unavailable': 'Base locale chiffrée indisponible.',
       'not-found': 'Source introuvable.',
       'empty-source': 'La source est vide : rien à analyser.',
+      'images-disabled':
+        'La source ne contient que des images, et leur analyse par l’IA est désactivée. Active « Analyse des images par l’IA » dans les réglages.',
+      'images-unavailable':
+        'La source ne contient que des images, et aucune ne peut être transmise (trop volumineuse ou illisible).',
     },
   },
   nav: {
@@ -226,6 +230,11 @@ export const fr = {
     privacy: {
       title: 'Confidentialité & écran',
       contentProtection: 'Exclure la fenêtre des captures et partages d’écran',
+      aiImageAnalysisTitle: 'Analyse des images par l’IA',
+      aiImageAnalysis:
+        'Envoyer les images jointes à l’IA pour en extraire le texte et les tableaux',
+      aiImageAnalysisHint:
+        'Désactivé par défaut. Quand c’est activé, les captures et images d’une source analysée sont transmises au fournisseur IA configuré : elles quittent la machine. Les images ne sont envoyées qu’au moment où tu lances une analyse.',
       taskRemindersTitle: 'Rappels de tâches',
       taskReminders: 'Rappels horaires sur les tâches à finir vite',
       taskRemindersHint:

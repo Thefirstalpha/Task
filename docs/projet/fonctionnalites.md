@@ -70,18 +70,21 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 
 ## G. Assistant quotidien, bulle IA & recherche
 
-| ID  | Fonctionnalité                                                                                                                           | Origine | Jalon cible | Statut |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
-| G01 | **Bulle / chat IA** pour automatiser des actions (ex. clôturer une tâche + noter l'avancement du projet) après confirmation              | Besoin  | M5 / M6     | ✅     |
-| G02 | **Briefing / résumé quotidien IA** : tâches du jour, échéances, points d'attention et relances                                           | Besoin  | M6          | ✅     |
-| G03 | Recherche plein texte (SQLite FTS5) sur projets, historiques, notes, tâches et sources                                                   | Besoin  | M6          | ✅     |
-| G04 | Documentation structurée par projet façon OneNote (sommaire hiérarchique, éditeur Riche/Markdown, propositions IA validées)              | Besoin  | M6+         | ✅     |
-| G05 | Aperçu des modifications de documentation proposées par la bulle IA (diff ligne à ligne avant validation)                                | Besoin  | M6+         | ✅     |
-| G06 | Liens Markdown cliquables (notes, documentation, bulle IA) ouverts dans le navigateur système                                            | Besoin  | M6+         | ✅     |
-| G07 | Trace persistante dans le fil de la bulle IA des actions validées (opérations appliquées, bilan, actions non retenues)                   | Besoin  | M6+         | ✅     |
-| G08 | Historique consultable des versions des pages de documentation (auteur utilisateur/IA, diff avec la version précédente)                  | Besoin  | M6+         | ✅     |
-| G09 | Rendu des tableaux Markdown (GFM) dans la documentation, les notes et la bulle IA, édition en Markdown depuis le mode Riche              | Besoin  | M6+         | ✅     |
-| G10 | Briefing du jour généré automatiquement à l'ouverture (une fois par jour), briefings précédents consultables                             | Besoin  | M6+         | ✅     |
-| G11 | Suivi local de la consommation IA : tokens et coût estimé (aujourd'hui, mois, total ; par fonctionnalité et modèle)                      | Besoin  | M6+         | ✅     |
-| G12 | Heure limite optionnelle sur les tâches (« avant midi »), retard à l'heure près, propositions IA et saisie d'ingestion                   | Besoin  | M6+         | ✅     |
-| G13 | Rappels horaires sur les tâches à finir vite : choix IA parmi des candidats filtrés par règles locales, silence pendant un partage Teams | Besoin  | M6+         | 🟡     |
+| ID  | Fonctionnalité                                                                                                                                                                              | Origine | Jalon cible | Statut |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
+| G01 | **Bulle / chat IA** pour automatiser des actions (ex. clôturer une tâche + noter l'avancement du projet) après confirmation                                                                 | Besoin  | M5 / M6     | ✅     |
+| G02 | **Briefing / résumé quotidien IA** : tâches du jour, échéances, points d'attention et relances                                                                                              | Besoin  | M6          | ✅     |
+| G03 | Recherche plein texte (SQLite FTS5) sur projets, historiques, notes, tâches et sources                                                                                                      | Besoin  | M6          | ✅     |
+| G04 | Documentation structurée par projet façon OneNote (sommaire hiérarchique, éditeur Riche/Markdown, propositions IA validées)                                                                 | Besoin  | M6+         | ✅     |
+| G05 | Aperçu des modifications de documentation proposées par la bulle IA (diff ligne à ligne avant validation)                                                                                   | Besoin  | M6+         | ✅     |
+| G06 | Liens Markdown cliquables (notes, documentation, bulle IA) ouverts dans le navigateur système                                                                                               | Besoin  | M6+         | ✅     |
+| G07 | Trace persistante dans le fil de la bulle IA des actions validées (opérations appliquées, bilan, actions non retenues)                                                                      | Besoin  | M6+         | ✅     |
+| G08 | Historique consultable des versions des pages de documentation (auteur utilisateur/IA, diff avec la version précédente)                                                                     | Besoin  | M6+         | ✅     |
+| G09 | Rendu des tableaux Markdown (GFM) dans la documentation, les notes et la bulle IA, édition en Markdown depuis le mode Riche                                                                 | Besoin  | M6+         | ✅     |
+| G10 | Briefing du jour généré automatiquement à l'ouverture (une fois par jour), briefings précédents consultables                                                                                | Besoin  | M6+         | ✅     |
+| G11 | Suivi local de la consommation IA : tokens et coût estimé (aujourd'hui, mois, total ; par fonctionnalité et modèle)                                                                         | Besoin  | M6+         | ✅     |
+| G12 | Heure limite optionnelle sur les tâches (« avant midi »), retard à l'heure près, propositions IA et saisie d'ingestion                                                                      | Besoin  | M6+         | ✅     |
+| G13 | Rappels horaires sur les tâches à finir vite : choix IA parmi des candidats filtrés par règles locales, silence pendant un partage Teams                                                    | Besoin  | M6+         | 🟡     |
+| G14 | Tableaux Excel : copier-coller converti en tableau Markdown (colonnes conservées), import des `.xlsx` (une section par feuille) et des `.csv`                                               | Besoin  | M6+         | ✅     |
+| G15 | Analyse des images par l’IA (captures de tableaux) : transmission explicite, désactivée par défaut                                                                                          | Besoin  | M6+         | 🟡     |
+| G16 | Reformatage d’une note ou d’un fait consigné par l’IA avec le contexte du projet (titre, alias, documentation, tâches ouvertes) : proposition relue en diff, jamais enregistrée directement | Besoin  | M6+         | ✅     |

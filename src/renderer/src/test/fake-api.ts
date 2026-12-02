@@ -87,6 +87,7 @@ export function createFakeTaskApi(overrides: Partial<TaskApi> = {}): {
       planChatAction: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
       generateBriefing: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
       proposeProjectDocs: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
+      reformatNote: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
     },
     workspace,
     ...overrides,

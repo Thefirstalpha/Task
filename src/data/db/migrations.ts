@@ -8,6 +8,7 @@ import { SCHEMA_V6 } from './schema-v6'
 import { SCHEMA_V7 } from './schema-v7'
 import { SCHEMA_V8 } from './schema-v8'
 import { SCHEMA_V9 } from './schema-v9'
+import { SCHEMA_V10 } from './schema-v10'
 
 export interface Migration {
   version: number
@@ -34,6 +35,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 7, name: 'journal local de consommation IA (tokens, coût estimé)', up: SCHEMA_V7 },
   { version: 8, name: 'heure d’échéance optionnelle des tâches', up: SCHEMA_V8 },
   { version: 9, name: 'état des rappels de tâches et libellé de consommation IA', up: SCHEMA_V9 },
+  { version: 10, name: 'libellé de consommation IA pour le reformatage de notes', up: SCHEMA_V10 },
 ]
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0

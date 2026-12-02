@@ -104,6 +104,15 @@ export default function SettingsPage() {
           />
         </Card>
 
+        <Card title={t.settings.privacy.aiImageAnalysisTitle}>
+          <Switch
+            checked={settings.aiImageAnalysis}
+            onChange={(aiImageAnalysis) => void update({ aiImageAnalysis })}
+            label={t.settings.privacy.aiImageAnalysis}
+            description={t.settings.privacy.aiImageAnalysisHint}
+          />
+        </Card>
+
         <Card title={t.settings.privacy.taskRemindersTitle}>
           <Switch
             checked={settings.taskReminders}

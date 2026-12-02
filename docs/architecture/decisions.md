@@ -191,3 +191,25 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - **Matrice** : partage en cours → rien, critique compris ; partage non détecté → tout ; état inconnu (lecture impossible) → seulement les critiques.
   - Réglage « Rappels de tâches » désactivé par défaut. La migration v9 ajoute `task_reminder` et le libellé `reminders` du journal IA.
 - **Conséquences** : le signal est un titre de fenêtre, donc fragile : une mise à jour de Teams, une autre langue ou une variante de la barre peut le casser (le repli « inconnu » limite alors l'impact aux tâches critiques). Les rappels ne tournent qu'application ouverte. Un avertissement dans les réglages en cas de détection répétée « inconnue » reste à faire.
+
+## ADR-022 — Tableaux Excel et images : conversion Markdown sans dépendance, images envoyées à l'IA sur opt-in
+
+- **Statut** : acceptée (2026-12-02).
+- **Contexte** : un tableau copié depuis Excel était aplati (une cellule par espace, une ligne par saut de ligne) et perdait ses colonnes. Une capture d'écran de tableau était importée comme image sans texte, donc l'analyse ne produisait rien : l'image n'était jamais transmise à l'IA.
+- **Décision** :
+  - Collage HTML : les `<table>` sont convertis en tableau Markdown avant le nettoyage général (`html-table.ts`). Le Markdown est ensuite rendu par le tableau sûr déjà présent (ADR-009 et lot Markdown).
+  - Fichiers `.xlsx` et `.csv` : conversion en tableaux Markdown (une section par feuille). Le `.xlsx` se lit avec le lecteur ZIP déjà utilisé pour `.docx` (bornes anti-zip-bomb) ; aucune bibliothèque tierce n'est ajoutée, conformément à la règle de chaîne d'approvisionnement (ADR-005).
+  - Images : jointes à l'analyse uniquement si le réglage « Analyse des images par l’IA » est activé (désactivé par défaut, avertissement explicite). Les images sont passées en blocs image (Anthropic) ou `inlineData` (Gemini). Sans réglage, la source reçoit un message clair au lieu d'un résultat vide.
+  - Une OCR locale (moteur Windows) a été écartée pour l'instant : moins fiable sur les tableaux, et ne donnait pas la structure.
+- **Conséquences** : les tableaux collés et les fichiers tabulaires gardent leurs colonnes. Les images transmises sortent de la machine, uniquement sur choix explicite ; la volumétrie est bornée (4 images, 5 Mio chacune). Une image ignorée (réglage désactivé ou trop grande) n'est pas analysée : le texte seul l'est.
+
+## ADR-023 — Reformatage de note par l'IA : proposition relue, jamais enregistrée directement
+
+- **Statut** : acceptée (2026-12-02).
+- **Contexte** : les notes de réunion sont souvent brutes ; l'utilisateur veut une version structurée qui s'appuie sur le vocabulaire du projet. Une réécriture automatique risquerait de modifier ou de perdre des faits.
+- **Décision** :
+  - Le reformatage est une **proposition**. Elle s'affiche en diff par rapport au brouillon ; « Appliquer au brouillon » la copie dans l'éditeur, sans enregistrement. L'utilisateur enregistre ensuite comme pour toute modification.
+  - Le contexte envoyé est borné : nom, code, alias, description tronquée, titres de documentation et de tâches ouvertes du projet. Rien n'est envoyé sans clic.
+  - Une réponse vide, mal formée, ou plus de trois fois plus courte que la note (troncature probable) est refusée.
+  - Journalisé dans la consommation IA sous le libellé « Reformatage de notes » (migration v10).
+- **Conséquences** : la note d'origine reste sous contrôle de l'utilisateur, avec une annulation simple (« Rejeter »). Le modèle ne voit que le texte de la note et les métadonnées du projet.

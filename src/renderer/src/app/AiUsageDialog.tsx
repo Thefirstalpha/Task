@@ -65,6 +65,7 @@ function AiUsageBody() {
     briefing: 'Briefing quotidien',
     docs: 'Documentation',
     reminders: 'Rappels de tâches',
+    notes: 'Reformatage de notes',
   }
 
   return (

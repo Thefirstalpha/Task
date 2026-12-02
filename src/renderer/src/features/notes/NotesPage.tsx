@@ -1,4 +1,4 @@
-import { Calendar, CheckCircle2, Pin, Plus, Search, Trash2 } from 'lucide-react'
+import { Calendar, CheckCircle2, Loader2, Pin, Plus, Search, Sparkles, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearch } from 'wouter'
 import { todayIsoDate } from '@shared/dates'
@@ -8,8 +8,11 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { TextDiffView } from '../../components/TextDiffView'
 import { TopicPicker } from '../../components/ui/TopicPicker'
 import { useT } from '../../i18n'
+import { useAiConfig } from '../../lib/ai'
+import { getApi } from '../../lib/api'
 import { cx } from '../../lib/cx'
 import { useWorkspaceMutation, useWorkspaceQuery } from '../../lib/workspace'
 
@@ -223,6 +226,27 @@ function NoteEditorPanel({
   const [bodyMarkdown, setBodyMarkdown] = useState(note.bodyMarkdown)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const aiConfig = useAiConfig()
+  const [reformatting, setReformatting] = useState(false)
+  const [reformatProposal, setReformatProposal] = useState<string | null>(null)
+  const [reformatError, setReformatError] = useState<string | null>(null)
+
+  // Reformatage par l'IA : une proposition à relire, appliquée au brouillon seulement sur choix.
+  const reformatWithAi = async () => {
+    setReformatting(true)
+    setReformatError(null)
+    try {
+      const outcome = await getApi().ai.reformatNote({
+        projectId: projectId,
+        title: title.trim() || note.title,
+        bodyMarkdown,
+      })
+      if (outcome.ok) setReformatProposal(outcome.markdown)
+      else setReformatError(t.ai.errors[outcome.reason])
+    } finally {
+      setReformatting(false)
+    }
+  }
 
   const saveNow = async () => {
     const trimmed = title.trim()
@@ -350,6 +374,66 @@ function NoteEditorPanel({
           </div>
         ) : null}
       </Card>
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {reformatError ? (
+          <p role="alert" className="mr-auto text-xs text-danger">
+            {reformatError}
+          </p>
+        ) : null}
+        <Button
+          variant="secondary"
+          disabled={reformatting || !aiConfig?.ready || bodyMarkdown.trim() === ''}
+          title={
+            aiConfig?.ready
+              ? 'Reformate la note avec le contexte du projet (proposition à relire)'
+              : 'Configure l’IA dans les paramètres pour reformater une note'
+          }
+          onClick={() => void reformatWithAi()}
+        >
+          {reformatting ? (
+            <Loader2 size={13} className="animate-spin" aria-hidden />
+          ) : (
+            <Sparkles size={13} aria-hidden />
+          )}
+          {reformatting ? 'Reformatage…' : 'Reformater avec l’IA'}
+        </Button>
+      </div>
+
+      {reformatProposal !== null ? (
+        <Card accent>
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-fg">Proposition de reformatage</p>
+              <p className="text-xs text-muted">
+                Rien n’est enregistré : applique la proposition au brouillon, puis enregistre si
+                elle te convient.
+              </p>
+            </div>
+            <TextDiffView
+              before={bodyMarkdown}
+              after={reformatProposal}
+              context={2}
+              className="max-h-[50vh]"
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setReformatProposal(null)}>
+                Rejeter
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setBodyMarkdown(reformatProposal)
+                  setReformatProposal(null)
+                  setStatusMessage('Reformatage appliqué au brouillon.')
+                }}
+              >
+                Appliquer au brouillon
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : null}
 
       <RichMarkdownEditor
         value={bodyMarkdown}

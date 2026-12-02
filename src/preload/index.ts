@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'ele
 import type {
   AiAnalyzeOutcome,
   AiBriefingOutcome,
+  AiReformatOutcome,
   AiChatPlanOutcome,
   AiConfigView,
   AiDocProposalOutcome,
@@ -137,6 +138,8 @@ const aiMethods: TaskApi['ai'] = {
     ipcRenderer.invoke(IPC_CHANNELS.aiGenerateBriefing, input) as Promise<AiBriefingOutcome>,
   proposeProjectDocs: (input) =>
     ipcRenderer.invoke(IPC_CHANNELS.aiProposeProjectDocs, input) as Promise<AiDocProposalOutcome>,
+  reformatNote: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.aiReformatNote, input) as Promise<AiReformatOutcome>,
 }
 const aiApi: TaskApi['ai'] = Object.freeze(aiMethods)
 

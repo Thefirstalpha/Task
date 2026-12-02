@@ -1,4 +1,5 @@
 import type { SourceKind } from '@shared/ingestion/model'
+import { htmlTableToMarkdown } from './html-table'
 
 const NAMED_ENTITIES: Record<string, string> = {
   nbsp: ' ',
@@ -66,6 +67,11 @@ export function htmlToStructuredText(html: string): string {
   const withoutDangerous = html
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(script|style|head|noscript|template|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    // Tableaux convertis avant tout autre traitement, pour garder les colonnes.
+    .replace(/<table\b[^>]*>([\s\S]*?)<\/table>/gi, (_m, inner: string) => {
+      const markdown = htmlTableToMarkdown(inner)
+      return markdown ? `\n\n${markdown}\n\n` : '\n'
+    })
 
   const withBreaks = withoutDangerous
     .replace(/<br\s*\/?>/gi, '\n')

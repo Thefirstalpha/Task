@@ -6,6 +6,7 @@ import {
   aiChatPromptSchema,
   aiConfigPatchSchema,
   aiProjectDocsPromptSchema,
+  aiReformatNoteSchema,
 } from '@shared/ai/schemas'
 import { MAX_INGESTION_BYTES } from '@shared/ingestion/model'
 import { isOpenableLinkUrl } from '@shared/links'
@@ -151,6 +152,7 @@ export function registerIpcHandlers({
     aiProjectDocsPromptSchema,
     ({ projectId, triggerHint }) => ai.proposeProjectDocs(projectId, triggerHint),
   )
+  handle(IPC_CHANNELS.aiReformatNote, aiReformatNoteSchema, (input) => ai.reformatNote(input))
 
   // Domaine Workspace : un canal dédié et validé par méthode.
   for (const method of WORKSPACE_METHODS) {

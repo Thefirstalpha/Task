@@ -1,6 +1,7 @@
 import type {
   AiAnalyzeOutcome,
   AiBriefingOutcome,
+  AiReformatOutcome,
   AiChatMessage,
   AiChatPageContext,
   AiChatPlanOutcome,
@@ -52,6 +53,7 @@ export const IPC_CHANNELS = {
   aiPlanChatAction: 'task:ai:plan-chat',
   aiGenerateBriefing: 'task:ai:generate-briefing',
   aiProposeProjectDocs: 'task:ai:propose-project-docs',
+  aiReformatNote: 'task:ai:reformat-note',
 } as const
 
 export const ERROR_SOURCES = ['render', 'window', 'promise', 'bootstrap'] as const
@@ -200,6 +202,11 @@ export interface TaskApi {
       projectId: string
       triggerHint?: string
     }): Promise<AiDocProposalOutcome>
+    reformatNote(input: {
+      projectId: string | null
+      title: string
+      bodyMarkdown: string
+    }): Promise<AiReformatOutcome>
   }
   readonly workspace: WorkspaceClient
 }

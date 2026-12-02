@@ -6,6 +6,8 @@ export const INGESTION_EXTENSIONS = [
   '.eml',
   '.pdf',
   '.docx',
+  '.xlsx',
+  '.csv',
   '.txt',
   '.md',
   '.png',

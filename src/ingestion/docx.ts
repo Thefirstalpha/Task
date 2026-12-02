@@ -7,7 +7,7 @@ const CENTRAL_DIR_SIG = 0x02014b50
 const EOCD_SIG = 0x06054b50
 const MAX_XML_ENTRY_BYTES = 20 * 1024 * 1024
 
-interface ZipEntry {
+export interface ZipEntry {
   name: string
   compressionMethod: number
   compressedSize: number
@@ -25,7 +25,7 @@ function findEndOfCentralDirectory(buf: Buffer): number {
   return -1
 }
 
-function readZipDirectory(buf: Buffer): ZipEntry[] {
+export function readZipDirectory(buf: Buffer): ZipEntry[] {
   const eocdOffset = findEndOfCentralDirectory(buf)
   if (eocdOffset < 0) throw new Error('Archive DOCX invalide (EOCD absent)')
 
@@ -59,7 +59,7 @@ function readZipDirectory(buf: Buffer): ZipEntry[] {
   return entries
 }
 
-function extractZipEntryText(buf: Buffer, entry: ZipEntry): string | null {
+export function extractZipEntryText(buf: Buffer, entry: ZipEntry): string | null {
   if (entry.uncompressedSize > MAX_XML_ENTRY_BYTES || entry.compressedSize > MAX_INGESTION_BYTES) {
     throw new Error('Entrée DOCX trop volumineuse')
   }

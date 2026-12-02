@@ -136,7 +136,13 @@ async function start(): Promise<void> {
     join(app.getPath('userData'), 'ai-config.json'),
     electronSecureStorage(),
   )
-  const ai = new AiService({ config: aiConfig, vault, fetchImpl: outboundFetch })
+  const ai = new AiService({
+    config: aiConfig,
+    vault,
+    fetchImpl: outboundFetch,
+    readImage: (storageRef) => ingestion.readImageDataUrl(storageRef),
+    isImageAnalysisEnabled: () => settings.get().aiImageAnalysis,
+  })
 
   registerIpcHandlers({ settings, vault, ingestion, ai, isTrustedSender: isTrustedUrl })
 
