@@ -63,7 +63,8 @@ export function StatusBar() {
 
   const securityLabel =
     vault?.state === 'ready' && vault.encrypted ? t.app.encryptedSession : t.app.localData
-  const versionLabel = appInfo?.packaged ? `v${appInfo.version}` : t.app.devVersion
+  // Version du package.json, identique en lancement de développement et en build packagé.
+  const versionLabel = appInfo ? `v${appInfo.version}` : ''
   const isChecking = checkingManual || update?.status === 'checking'
 
   const handleCheckUpdates = async () => {
