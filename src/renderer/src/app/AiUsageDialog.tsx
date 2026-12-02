@@ -1,5 +1,7 @@
-import { useWorkspaceQuery } from '../lib/workspace'
+import { useState } from 'react'
+import { useWorkspaceMutation, useWorkspaceQuery } from '../lib/workspace'
 import type { AiUsageTotals } from '@shared/ai/model'
+import { Button } from '../components/ui/Button'
 import { Dialog } from '../components/ui/Dialog'
 import { StartupLoader } from '../components/StartupLoader'
 import { AI_PRICING_SOURCE } from '@shared/ai/pricing'
@@ -54,6 +56,9 @@ export function AiUsageDialog({ open, onClose }: { open: boolean; onClose: () =>
 
 function AiUsageBody() {
   const query = useWorkspaceQuery('aiUsageSummary', {}, { refetchInterval: 20_000 })
+  const purge = useWorkspaceMutation('aiUsagePurge')
+  const [keepMonths, setKeepMonths] = useState<string>('3')
+  const [purgeNotice, setPurgeNotice] = useState<string | null>(null)
   const summary = query.data
 
   if (!summary) return <StartupLoader label="Calcul de la consommation…" />
@@ -134,6 +139,50 @@ function AiUsageBody() {
         Coûts calculés avec les {AI_PRICING_SOURCE} ; une passerelle d’entreprise peut facturer
         autrement. Les contenus envoyés à l’IA ne sont pas conservés, seuls les compteurs le sont.
       </p>
+
+      {summary.allTime.calls > 0 ? (
+        <section
+          aria-label="Purge du journal de consommation"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs"
+        >
+          <div className="flex items-center gap-2">
+            <label htmlFor="ai-usage-keep-months" className="text-muted">
+              Purger le journal :
+            </label>
+            <select
+              id="ai-usage-keep-months"
+              value={keepMonths}
+              onChange={(event) => setKeepMonths(event.target.value)}
+              className="rounded-md border border-border bg-surface px-2 py-1 text-xs text-fg"
+            >
+              <option value="1">Garder 1 mois</option>
+              <option value="3">Garder 3 mois</option>
+              <option value="6">Garder 6 mois</option>
+              <option value="12">Garder 12 mois</option>
+              <option value="all">Tout effacer</option>
+            </select>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={purge.isPending}
+              onClick={() => {
+                const target = keepMonths === 'all' ? null : Number(keepMonths)
+                setPurgeNotice(null)
+                void purge.mutateAsync({ keepMonths: target }).then((res) => {
+                  setPurgeNotice(
+                    res.deleted === 0
+                      ? 'Aucune entrée à supprimer.'
+                      : `${res.deleted} entrée(s) supprimée(s).`,
+                  )
+                })
+              }}
+            >
+              Purger
+            </Button>
+          </div>
+          {purgeNotice ? <span className="text-[11px] text-muted">{purgeNotice}</span> : null}
+        </section>
+      ) : null}
     </div>
   )
 }

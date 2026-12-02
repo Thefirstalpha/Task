@@ -24,6 +24,7 @@ export const IPC_CHANNELS = {
   settingsUpdate: 'task:settings:update',
   settingsChanged: 'task:settings:changed',
   remindersOpenTask: 'task:reminders:open-task',
+  remindersSharingStatus: 'task:reminders:sharing-status',
   appGetInfo: 'task:app:get-info',
   appCheckForUpdates: 'task:app:check-for-updates',
   appDownloadUpdate: 'task:app:download-update',
@@ -141,6 +142,8 @@ export type AttachmentExportOutcome =
   { ok: true; filePath: string } | { ok: false; reason: 'cancelled' | 'not-found' | 'error' }
 
 /** API exposée au renderer sous `window.task` par le preload (contextBridge). */
+export type TeamsSharingState = 'sharing' | 'not-sharing' | 'unknown'
+
 export interface TaskApi {
   readonly platform: string
   readonly settings: {
@@ -151,6 +154,7 @@ export interface TaskApi {
   /** Clic sur une notification de rappel : l'application ouvre la tâche (identifiant validé côté renderer). */
   readonly reminders: {
     onOpenTask(listener: (taskId: string) => void): () => void
+    getTeamsSharingStatus(): Promise<TeamsSharingState>
   }
   readonly app: {
     getInfo(): Promise<AppInfo>
@@ -206,6 +210,7 @@ export interface TaskApi {
       projectId: string | null
       title: string
       bodyMarkdown: string
+      kind?: 'note' | 'fact'
     }): Promise<AiReformatOutcome>
   }
   readonly workspace: WorkspaceClient

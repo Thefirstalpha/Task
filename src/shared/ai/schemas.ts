@@ -47,6 +47,7 @@ export const aiReformatNoteSchema = z.strictObject({
   projectId: idSchema.nullable(),
   title: z.string().max(200),
   bodyMarkdown: z.string().min(1).max(200_000),
+  kind: z.enum(['note', 'fact']).optional(),
 })
 
 export const aiProjectDocsPromptSchema = z.strictObject({

@@ -1,6 +1,6 @@
-import { Database, Download, FileCode2, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, Database, Download, FileCode2, ShieldCheck } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import type { AppInfo, VaultStatus } from '@shared/ipc'
+import type { AppInfo, TeamsSharingState, VaultStatus } from '@shared/ipc'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -28,6 +28,7 @@ export default function SettingsPage() {
   const [info, setInfo] = useState<AppInfo | null>(null)
   const [vault, setVault] = useState<VaultStatus | null>(null)
   const [vaultMessage, setVaultMessage] = useState<string | null>(null)
+  const [teamsStatus, setTeamsStatus] = useState<TeamsSharingState | null>(null)
 
   useEffect(() => {
     let active = true
@@ -43,6 +44,22 @@ export default function SettingsPage() {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    if (!settings.taskReminders) return
+    let active = true
+    void getApi()
+      .reminders.getTeamsSharingStatus()
+      .then((status) => {
+        if (active) setTeamsStatus(status)
+      })
+      .catch(() => {
+        if (active) setTeamsStatus('unknown')
+      })
+    return () => {
+      active = false
+    }
+  }, [settings.taskReminders])
 
   const runVaultAction = async (
     action: () => Promise<{ ok: true; filePath: string } | { ok: false; reason: string }>,
@@ -120,6 +137,15 @@ export default function SettingsPage() {
             label={t.settings.privacy.taskReminders}
             description={t.settings.privacy.taskRemindersHint}
           />
+          {settings.taskReminders && teamsStatus === 'unknown' ? (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>{t.settings.privacy.taskRemindersTeamsUnknownWarning}</span>
+            </div>
+          ) : null}
         </Card>
 
         <AiSettingsCard />

@@ -82,7 +82,7 @@ jobs:
           }
           node scripts/auto-release.mjs
 
-      - name: Committer la version, build .exe et publier la GitHub Release
+      - name: Committer la version et compiler l'installeur Windows
         if: steps.release.outputs.released == 'true'
         shell: pwsh
         env:
@@ -91,7 +91,6 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
         run: |
           $tag = "${{ steps.release.outputs.tag }}"
-          $notesFile = "${{ steps.release.outputs.notes_file }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json
@@ -99,6 +98,28 @@ jobs:
           git tag -a $tag -m "Release $tag"
           git push origin main --follow-tags
           npm run dist:win
+
+      - name: Scan Trivy de l'installeur
+        if: steps.release.outputs.released == 'true'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: release
+          scanners: vuln,secret
+          hide-progress: true
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: '1'
+
+      - name: Publier la GitHub Release
+        if: steps.release.outputs.released == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.release.outputs.tag }}"
+          $notesFile = "${{ steps.release.outputs.notes_file }}"
           $assets = @()
           $assets += Get-ChildItem -Path release -Filter *.exe | ForEach-Object { $_.FullName }
           $assets += Get-ChildItem -Path release -Filter *.blockmap | ForEach-Object { $_.FullName }

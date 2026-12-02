@@ -74,4 +74,37 @@ describe('Consommation IA et briefings', () => {
     if (!archived.ok || !archived.value) throw new Error('briefingGet failed')
     expect(archived.value.summaryMarkdown).toBe('Briefing du 2026-12-01')
   })
+
+  it('purge les entrées anciennes ou tout le journal de consommation IA', () => {
+    db.prepare(
+      `INSERT INTO ai_usage (
+        occurred_at, feature, provider, model,
+        input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd
+      ) VALUES (?, 'chat', 'anthropic', 'claude-sonnet-4-5', 100, 50, 0, 0, 0.01)`,
+    ).run('2020-01-01T10:00:00.000Z')
+
+    dispatchWorkspace(db, 'aiUsageRecord', {
+      feature: 'analysis',
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-5',
+      inputTokens: 200,
+      outputTokens: 100,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    })
+
+    const partial = dispatchWorkspace(db, 'aiUsagePurge', { keepMonths: 3 })
+    expect(partial).toEqual({ ok: true, value: { deleted: 1 } })
+
+    const afterPartial = dispatchWorkspace(db, 'aiUsageSummary', {})
+    if (!afterPartial.ok) throw new Error('aiUsageSummary failed')
+    expect(afterPartial.value.allTime.calls).toBe(1)
+
+    const full = dispatchWorkspace(db, 'aiUsagePurge', { keepMonths: null })
+    expect(full).toEqual({ ok: true, value: { deleted: 1 } })
+
+    const afterFull = dispatchWorkspace(db, 'aiUsageSummary', {})
+    if (!afterFull.ok) throw new Error('aiUsageSummary failed')
+    expect(afterFull.value.allTime.calls).toBe(0)
+  })
 })

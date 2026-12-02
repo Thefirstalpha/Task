@@ -239,6 +239,8 @@ export const fr = {
       taskReminders: 'Rappels horaires sur les tâches à finir vite',
       taskRemindersHint:
         'Une fois par heure (application ouverte), l’IA choisit au plus 3 tâches à rappeler à partir de leur titre, projet, priorité et échéance — jamais les descriptions ni les notes. Aucun rappel pendant un partage d’écran Teams. Sans information sur le partage, seules les tâches urgentes à échéance proche sont affichées.',
+      taskRemindersTeamsUnknownWarning:
+        'La détection du partage d’écran Teams est indisponible (état inconnu). Les rappels restent limités aux tâches urgentes à échéance proche, mais pourraient s’afficher pendant un partage.',
       contentProtectionHint:
         'Protège vos e-mails et notes professionnelles lors d’un partage d’écran Teams.',
     },

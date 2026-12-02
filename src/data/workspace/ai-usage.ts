@@ -101,3 +101,29 @@ export function summarizeAiUsage(db: Db, now: Date = new Date()): WorkspaceResul
     monthByModel: byModel.map((row) => ({ model: row.model, ...toTotals(row) })),
   })
 }
+
+/**
+ * Purge le journal de consommation IA : supprime tout si `keepMonths` est `null`, ou conserve
+ * uniquement les N derniers mois.
+ */
+export function purgeAiUsage(
+  db: Db,
+  input: WorkspaceInputs['aiUsagePurge'],
+  now: Date = new Date(),
+): WorkspaceResult<{ deleted: number }> {
+  try {
+    if (input.keepMonths === null) {
+      const info = db.prepare('DELETE FROM ai_usage').run()
+      return ok({ deleted: info.changes })
+    }
+    const cutoff = new Date(
+      now.getFullYear(),
+      now.getMonth() - input.keepMonths,
+      now.getDate(),
+    ).toISOString()
+    const info = db.prepare('DELETE FROM ai_usage WHERE occurred_at < ?').run(cutoff)
+    return ok({ deleted: info.changes })
+  } catch (error) {
+    return mapSqliteError(error)
+  }
+}

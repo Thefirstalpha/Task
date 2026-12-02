@@ -85,3 +85,8 @@ jobs:
           ignore-unfixed: true
           format: table
           exit-code: '1'
+
+      - name: Scan Gitleaks (détection de secrets)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

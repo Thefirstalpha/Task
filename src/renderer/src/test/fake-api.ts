@@ -28,6 +28,7 @@ export function createFakeTaskApi(overrides: Partial<TaskApi> = {}): {
     },
     reminders: {
       onOpenTask: () => () => undefined,
+      getTeamsSharingStatus: async () => Promise.resolve('not-sharing' as const),
     },
     app: {
       getInfo: async () =>

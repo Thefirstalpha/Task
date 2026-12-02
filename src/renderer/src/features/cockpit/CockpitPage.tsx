@@ -3,6 +3,7 @@ import {
   Circle,
   FileText,
   FolderKanban,
+  History,
   Plus,
   RefreshCw,
   Sparkles,
@@ -192,45 +193,48 @@ export default function CockpitPage() {
             : 'Synthèse actionnable de tes priorités, relances et projets du jour.'
         }
         actions={
-          isToday ? (
-            <Button
-              variant="secondary"
-              disabled={briefingBusy || !aiConfig?.ready}
-              onClick={() => void refreshBriefing()}
-            >
-              <RefreshCw size={14} aria-hidden />
-              {briefingBusy
-                ? 'Génération…'
-                : briefing
-                  ? 'Actualiser le briefing'
-                  : 'Générer le briefing'}
-            </Button>
-          ) : (
-            <Button variant="ghost" onClick={() => setSelectedDate(null)}>
-              Revenir au briefing du jour
-            </Button>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            {dates.length > 1 ? (
+              <label className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface-1 px-2.5 text-xs text-fg-2 transition-colors hover:border-pink/40 focus-within:border-pink">
+                <History size={13} aria-hidden className="shrink-0 text-muted" />
+                <span className="sr-only">Briefings précédents</span>
+                <select
+                  aria-label="Choisir un briefing"
+                  value={selectedDate ?? todayIso}
+                  onChange={(event) =>
+                    setSelectedDate(event.target.value === todayIso ? null : event.target.value)
+                  }
+                  className="cursor-pointer bg-transparent text-xs font-medium text-fg focus:outline-none"
+                >
+                  {dates.map((date) => (
+                    <option key={date} value={date} className="bg-surface text-fg">
+                      {date === todayIso ? `Aujourd’hui (${date})` : date}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {isToday ? (
+              <Button
+                variant="secondary"
+                disabled={briefingBusy || !aiConfig?.ready}
+                onClick={() => void refreshBriefing()}
+              >
+                <RefreshCw size={14} aria-hidden />
+                {briefingBusy
+                  ? 'Génération…'
+                  : briefing
+                    ? 'Actualiser le briefing'
+                    : 'Générer le briefing'}
+              </Button>
+            ) : (
+              <Button variant="ghost" onClick={() => setSelectedDate(null)}>
+                Revenir au briefing du jour
+              </Button>
+            )}
+          </div>
         }
       >
-        {dates.length > 1 ? (
-          <label className="mb-3 flex items-center gap-2 text-xs text-muted">
-            <span>Briefings précédents</span>
-            <select
-              aria-label="Choisir un briefing"
-              value={selectedDate ?? todayIso}
-              onChange={(event) =>
-                setSelectedDate(event.target.value === todayIso ? null : event.target.value)
-              }
-              className="rounded-md border border-border bg-surface-1 px-2 py-1 text-xs text-fg focus:border-pink focus:outline-none"
-            >
-              {dates.map((date) => (
-                <option key={date} value={date}>
-                  {date === todayIso ? `Aujourd’hui (${date})` : date}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
         {briefingError ? (
           <p role="alert" className="mb-2 text-xs text-danger">
             {briefingError}

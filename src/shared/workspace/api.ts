@@ -77,6 +77,7 @@ export interface WorkspaceOutputs {
   taskRemindersRecord: null
   aiUsageRecord: null
   aiUsageSummary: AiUsageSummary
+  aiUsagePurge: { deleted: number }
   aiChatApply: {
     eventIds: string[]
     noteIds: string[]
@@ -146,6 +147,7 @@ export const WORKSPACE_METHODS = [
   'taskRemindersRecord',
   'aiUsageRecord',
   'aiUsageSummary',
+  'aiUsagePurge',
   'aiChatApply',
   'projectDocsList',
   'projectDocGet',

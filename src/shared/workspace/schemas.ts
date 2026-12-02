@@ -307,6 +307,9 @@ export const WORKSPACE_INPUTS = {
     cacheWriteTokens: z.number().int().min(0).max(100_000_000),
   }),
   aiUsageSummary: z.strictObject({}),
+  aiUsagePurge: z.strictObject({
+    keepMonths: z.number().int().min(1).max(120).nullable(),
+  }),
   aiChatApply: z.strictObject({
     operations: z.array(aiChatOperationSchema).min(1).max(20),
   }),

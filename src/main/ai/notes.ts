@@ -28,10 +28,22 @@ Règles :
 - Pas de texte autour de la note, pas de bloc de code englobant.
 Réponds uniquement avec un objet JSON, sans texte autour : {"markdown":"..."}`
 
+export const REFORMAT_FACT_SYSTEM_PROMPT = `Tu reformates un fait consigné (décision, incident, jalon ou échange) dans l'historique d'un projet en Markdown concis et factuel.
+Règles :
+- Conserve tous les faits, chiffres, noms, dates, systèmes et décisions. N'invente rien, ne supprime rien d'important.
+- Utilise le vocabulaire du projet fourni (nom, alias, titres de documentation) pour nommer les éléments.
+- Privilégie un résumé direct et chronologique : contexte bref si utile, puces factuelles, acteurs impliqués et conséquences/décisions actées.
+- N'ajoute des titres (##) ou un tableau Markdown que si le contenu est long ou compare plusieurs éléments ; n'invente pas de cases à cocher « - [ ] » s'il n'y a pas d'action explicite.
+- Pas de texte autour du fait, pas de bloc de code englobant.
+Réponds uniquement avec un objet JSON, sans texte autour : {"markdown":"..."}`
+
+export type ReformatKind = 'note' | 'fact'
+
 export function buildReformatPrompt(input: {
   title: string
   bodyMarkdown: string
   context: NoteReformatContext
+  kind?: ReformatKind
 }): { system: string; user: string } {
   const payload = {
     projet: input.context.projectName
@@ -44,10 +56,11 @@ export function buildReformatPrompt(input: {
           taches_ouvertes: input.context.openTaskTitles.slice(0, 30),
         }
       : null,
-    titre_note: input.title,
-    note: input.bodyMarkdown.slice(0, MAX_NOTE_CHARS_FOR_AI),
+    [input.kind === 'fact' ? 'titre_fait' : 'titre_note']: input.title,
+    [input.kind === 'fact' ? 'fait' : 'note']: input.bodyMarkdown.slice(0, MAX_NOTE_CHARS_FOR_AI),
   }
-  return { system: REFORMAT_NOTE_SYSTEM_PROMPT, user: JSON.stringify(payload) }
+  const system = input.kind === 'fact' ? REFORMAT_FACT_SYSTEM_PROMPT : REFORMAT_NOTE_SYSTEM_PROMPT
+  return { system, user: JSON.stringify(payload) }
 }
 
 const reformatSchema = z.object({ markdown: z.string().trim().min(1).max(200_000) })

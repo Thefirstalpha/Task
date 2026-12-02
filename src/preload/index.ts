@@ -19,6 +19,7 @@ import {
   type ExportOutcome,
   type LogEntry,
   type TaskApi,
+  type TeamsSharingState,
   type UpdateCheckResult,
   type VaultStatus,
 } from '@shared/ipc'
@@ -36,6 +37,8 @@ const remindersApi: TaskApi['reminders'] = Object.freeze({
       ipcRenderer.removeListener(IPC_CHANNELS.remindersOpenTask, handler)
     }
   },
+  getTeamsSharingStatus: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.remindersSharingStatus) as Promise<TeamsSharingState>,
 })
 
 const settingsApi: TaskApi['settings'] = Object.freeze({

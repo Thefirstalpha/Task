@@ -51,4 +51,22 @@ describe('reformatage de note : validation de la réponse', () => {
   it('accepte une note courte même si la réponse est plus petite', () => {
     expect(resolveReformattedNote({ markdown: '- A' }, 'Note courte')).toBe('- A')
   })
+
+  it('utilise un prompt dédié lorsque kind vaut fact', () => {
+    const prompt = buildReformatPrompt({
+      title: 'Incident réseau',
+      bodyMarkdown: 'Coupure VPN 10h-10h15',
+      context: {
+        projectName: null,
+        projectCode: null,
+        projectAliases: [],
+        projectDescription: '',
+        docTitles: [],
+        openTaskTitles: [],
+      },
+      kind: 'fact',
+    })
+    expect(prompt.system).toContain('fait consigné')
+    expect(prompt.user).toContain('titre_fait')
+  })
 })

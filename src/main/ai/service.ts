@@ -40,6 +40,7 @@ import {
 import { ApiKeyHelperError, readClaudeHelper, runApiKeyHelper } from './api-key-helper'
 import type { AiUsageFeature } from '@shared/ai/model'
 import { buildReformatPrompt, resolveReformattedNote, type NoteReformatContext } from './notes'
+import { fitImageDataUrlForAi } from './image-resize'
 import type { AiUsageTokens } from '@shared/ai/pricing'
 import { AiClientError, callMessages } from './client'
 import {
@@ -71,19 +72,9 @@ interface AiServiceDependencies {
   isImageAnalysisEnabled?: () => boolean
 }
 
-/** Au-delà, l'API fournisseur refuse l'image : on ne la joint pas. */
-const MAX_IMAGE_FOR_AI_BYTES = 5 * 1024 * 1024
 const MAX_IMAGES_PER_ANALYSIS = 4
 const IMAGE_ANALYSIS_HINT =
   'Les images jointes sont des captures de documents, souvent des tableaux. Lis-les, reproduis leur texte et leurs tableaux dans le contenu, puis analyse-les comme le reste de la source.'
-
-function parseImageDataUrl(dataUrl: string): { mimeType: string; data: string } | null {
-  const match = /^data:(image\/[a-z+.-]+);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl)
-  if (!match?.[1] || !match[2]) return null
-  const size = Math.floor((match[2].length * 3) / 4)
-  if (size > MAX_IMAGE_FOR_AI_BYTES) return null
-  return { mimeType: match[1].toLowerCase(), data: match[2] }
-}
 
 function unwrap<T>(result: WorkspaceResult<T>): T {
   if (!result.ok)
@@ -259,7 +250,7 @@ export class AiService {
     const images: { mimeType: string; data: string }[] = []
     for (const attachment of attachments.slice(0, MAX_IMAGES_PER_ANALYSIS)) {
       const dataUrl = await this.readImage(attachment.storageRef)
-      const parsed = dataUrl ? parseImageDataUrl(dataUrl) : null
+      const parsed = dataUrl ? await fitImageDataUrlForAi(dataUrl) : null
       if (parsed) images.push(parsed)
     }
     return { images, skipped: attachments.length - images.length }
@@ -635,6 +626,7 @@ export class AiService {
     projectId: string | null
     title: string
     bodyMarkdown: string
+    kind?: 'note' | 'fact'
   }): Promise<AiReformatOutcome> {
     try {
       if (this.vault.status().state !== 'ready') throw new AiClientError('vault-unavailable')
@@ -644,6 +636,7 @@ export class AiService {
         title: input.title,
         bodyMarkdown: input.bodyMarkdown,
         context,
+        kind: input.kind,
       })
       const credential = await this.resolveCredential(view)
       const answer = await callMessages({

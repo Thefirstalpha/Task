@@ -39,4 +39,24 @@ describe('SettingsPage', () => {
       expect(updateMock).toHaveBeenCalledWith({ contentProtection: true })
     })
   })
+
+  it('affiche un avertissement si les rappels sont actifs et la détection Teams inconnue', async () => {
+    useSettingsStore.setState({
+      settings: { ...DEFAULT_SETTINGS, taskReminders: true },
+      ready: true,
+    })
+    const { api } = createFakeTaskApi({
+      reminders: {
+        onOpenTask: () => () => undefined,
+        getTeamsSharingStatus: async () => Promise.resolve('unknown'),
+      },
+    })
+    Object.defineProperty(window, 'task', { value: api, configurable: true })
+
+    render(<SettingsPage />)
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/détection du partage d’écran Teams/i)
+    })
+  })
 })

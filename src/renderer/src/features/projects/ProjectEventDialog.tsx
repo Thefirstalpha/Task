@@ -82,6 +82,7 @@ function ProjectEventForm({
         projectId,
         title: title.trim() || 'Fait consigné',
         bodyMarkdown: content,
+        kind: 'fact',
       })
       if (outcome.ok) setReformatProposal(outcome.markdown)
       else setReformatError(t.ai.errors[outcome.reason])

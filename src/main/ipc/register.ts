@@ -17,6 +17,7 @@ import { WORKSPACE_INPUTS } from '@shared/workspace/schemas'
 import type { AiService } from '../ai/service'
 import type { IngestionManager } from '../ingestion/ingestion-manager'
 import { clearLogs, getRecentLogs, logger } from '../logger'
+import { detectTeamsSharing } from '../reminders/sharing-detector'
 import type { SettingsStore } from '../settings/settings-store'
 import {
   installDownloadedUpdate,
@@ -68,6 +69,7 @@ export function registerIpcHandlers({
   handle(IPC_CHANNELS.settingsGet, noInput, () => settings.get())
 
   handle(IPC_CHANNELS.settingsUpdate, settingsPatchSchema, (patch) => settings.update(patch))
+  handle(IPC_CHANNELS.remindersSharingStatus, noInput, () => detectTeamsSharing())
 
   handle(IPC_CHANNELS.appGetInfo, noInput, (): AppInfo => ({
     name: app.getName(),

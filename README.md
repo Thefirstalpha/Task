@@ -10,8 +10,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Thefirstalpha/Task/actions/workflows/ci.yml"><img src="https://github.com/Thefirstalpha/Task/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/Thefirstalpha/Task/actions/workflows/release.yml"><img src="https://github.com/Thefirstalpha/Task/actions/workflows/release.yml/badge.svg" alt="Build et release" /></a>
   <a href="https://github.com/Thefirstalpha/Task/releases/latest"><img src="https://img.shields.io/github/v/release/Thefirstalpha/Task" alt="Dernière version" /></a>
+  <a href="https://sonarcloud.io/summary/new_code?id=Thefirstalpha_Task"><img src="https://sonarcloud.io/api/project_badges/measure?project=Thefirstalpha_Task&metric=alert_status" alt="SonarCloud Quality Gate" /></a>
+  <a href="https://sonarcloud.io/project/security_hotspots?id=Thefirstalpha_Task"><img src="https://sonarcloud.io/api/project_badges/measure?project=Thefirstalpha_Task&metric=security_rating" alt="SonarCloud Security Rating" /></a>
+  <a href="./trivy.yaml"><img src="https://img.shields.io/badge/security-Trivy-1904DA?logo=trivy&logoColor=white" alt="Trivy" /></a>
   <img src="https://img.shields.io/badge/plateforme-Windows-0078D4" alt="Plateforme : Windows" />
   <img src="https://img.shields.io/badge/Electron-45-47848F" alt="Electron 45" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6" alt="TypeScript strict" />
