@@ -78,6 +78,18 @@ function describeOperation(
   }
 }
 
+/** Trace, dans le fil, des actions validées par l'utilisateur (non envoyée à l'IA). */
+interface AppliedEntry {
+  role: 'applied'
+  operations: string[]
+  skipped: number
+  summary: string
+}
+
+type ThreadEntry = AiChatMessage | AppliedEntry
+
+const isChatMessage = (entry: ThreadEntry): entry is AiChatMessage => entry.role !== 'applied'
+
 type UpdateDocPageOperation = Extract<AiChatOperation, { kind: 'update_doc_page' }>
 
 /** Aperçu « git diff » d'une mise à jour de page de doc proposée par l'IA, avant validation. */
@@ -139,10 +151,9 @@ export default function AiChatBubble() {
   const [resizing, setResizing] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [busy, setBusy] = useState(false)
-  const [messages, setMessages] = useState<AiChatMessage[]>([])
+  const [messages, setMessages] = useState<ThreadEntry[]>([])
   const [plan, setPlan] = useState<AiChatPlan | null>(null)
   const [checked, setChecked] = useState<boolean[]>([])
-  const [feedback, setFeedback] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const threadRef = useRef<HTMLDivElement | null>(null)
@@ -217,12 +228,11 @@ export default function AiChatBubble() {
   const sendMessage = async () => {
     const trimmed = prompt.trim()
     if (!trimmed || busy) return
-    const previousHistory = messages.slice(-16)
+    const previousHistory = messages.filter(isChatMessage).slice(-16)
     setMessages((prev) => [...prev, { role: 'user', content: trimmed }])
     setPrompt('')
     setBusy(true)
     setError(null)
-    setFeedback(null)
     setPlan(null)
     setChecked([])
     try {
@@ -283,7 +293,6 @@ export default function AiChatBubble() {
     setMessages([])
     setPlan(null)
     setChecked([])
-    setFeedback(null)
     setError(null)
   }
 
@@ -291,13 +300,26 @@ export default function AiChatBubble() {
     if (!plan) return
     const selected = plan.operations.filter((_, index) => checked[index])
     if (selected.length === 0) return
-    const result = await applyPlan.mutateAsync({ operations: selected })
+    setError(null)
+    let result: Awaited<ReturnType<typeof applyPlan.mutateAsync>>
+    try {
+      result = await applyPlan.mutateAsync({ operations: selected })
+    } catch {
+      setError('L’application des actions a échoué : rien n’a été modifié.')
+      return
+    }
     setPlan(null)
     const docChanges = result.createdDocPageIds.length + result.updatedDocPageIds.length
     const docSuffix = docChanges > 0 ? `, ${docChanges} page(s) de doc` : ''
-    setFeedback(
-      `Appliqué : ${result.eventIds.length} fait(s), ${result.completedTaskIds.length} tâche(s) terminée(s), ${result.createdTaskIds.length} créée(s), ${result.noteIds.length} note(s)${docSuffix}.`,
-    )
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: 'applied',
+        operations: selected.map((op) => describeOperation(op, projectNames, taskNames)),
+        skipped: plan.operations.length - selected.length,
+        summary: `${result.eventIds.length} fait(s), ${result.completedTaskIds.length} tâche(s) terminée(s), ${result.createdTaskIds.length} créée(s), ${result.noteIds.length} note(s)${docSuffix}`,
+      },
+    ])
   }
 
   const toggleDocked = () => {
@@ -432,18 +454,45 @@ export default function AiChatBubble() {
               </p>
             ) : null}
 
-            {messages.map((msg, index) => (
-              <div
-                key={`${msg.role}-${index}`}
-                className={
-                  msg.role === 'user'
-                    ? 'ml-6 rounded-lg bg-pink/15 px-3 py-2 text-xs whitespace-pre-wrap text-fg'
-                    : 'mr-4 rounded-lg border border-border bg-surface-2 px-3 py-2.5'
-                }
-              >
-                {msg.role === 'user' ? msg.content : <MarkdownView content={msg.content} />}
-              </div>
-            ))}
+            {messages.map((msg, index) =>
+              msg.role === 'applied' ? (
+                <div
+                  key={`applied-${index}`}
+                  role="status"
+                  className="mr-4 grid gap-1.5 rounded-lg border border-teal/40 bg-surface-2 px-3 py-2.5 text-xs"
+                >
+                  <p className="flex items-center gap-1.5 font-semibold text-teal">
+                    <Check size={13} aria-hidden />
+                    Actions appliquées
+                  </p>
+                  <ul className="grid gap-1 text-fg-2">
+                    {msg.operations.map((label, opIndex) => (
+                      <li key={opIndex} className="flex items-start gap-1.5">
+                        <span aria-hidden className="text-teal">
+                          ✓
+                        </span>
+                        <span>{label}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-[11px] text-muted">
+                    {msg.summary}
+                    {msg.skipped > 0 ? ` · ${msg.skipped} action(s) non retenue(s)` : ''}
+                  </p>
+                </div>
+              ) : (
+                <div
+                  key={`${msg.role}-${index}`}
+                  className={
+                    msg.role === 'user'
+                      ? 'ml-6 rounded-lg bg-pink/15 px-3 py-2 text-xs whitespace-pre-wrap text-fg'
+                      : 'mr-4 rounded-lg border border-border bg-surface-2 px-3 py-2.5'
+                  }
+                >
+                  {msg.role === 'user' ? msg.content : <MarkdownView content={msg.content} />}
+                </div>
+              ),
+            )}
 
             {busy ? (
               <div
@@ -500,15 +549,6 @@ export default function AiChatBubble() {
           {error ? (
             <p role="alert" className="text-xs text-danger">
               {error}
-            </p>
-          ) : null}
-
-          {feedback ? (
-            <p
-              role="status"
-              className="rounded border border-teal/40 bg-surface-2 p-2 text-xs text-teal"
-            >
-              {feedback}
             </p>
           ) : null}
 

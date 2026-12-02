@@ -78,4 +78,5 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 | G04 | Documentation structurée par projet façon OneNote (sommaire hiérarchique, éditeur Riche/Markdown, propositions IA validées) | Besoin  | M6+         | ✅     |
 | G05 | Aperçu des modifications de documentation proposées par la bulle IA (diff ligne à ligne avant validation)                   | Besoin  | M6+         | ✅     |
 | G06 | Liens Markdown cliquables (notes, documentation, bulle IA) ouverts dans le navigateur système                               | Besoin  | M6+         | ✅     |
+| G07 | Trace persistante dans le fil de la bulle IA des actions validées (opérations appliquées, bilan, actions non retenues)      | Besoin  | M6+         | ✅     |
 | G08 | Historique consultable des versions des pages de documentation (auteur utilisateur/IA, diff avec la version précédente)     | Besoin  | M6+         | ✅     |

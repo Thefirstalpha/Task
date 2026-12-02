@@ -654,7 +654,8 @@ test('M6 : bulle IA, briefing quotidien, recherche plein texte FTS5 et Ctrl+K', 
     await chatBox.press('Enter')
     await expect(page.getByText('Terminer la tâche : « Audit accès Marc »')).toBeVisible()
     await page.getByRole('button', { name: 'Appliquer' }).click()
-    await expect(page.getByText(/Appliqué : 1 fait\(s\), 1 tâche\(s\) terminée\(s\)/)).toBeVisible()
+    await expect(page.getByText('Actions appliquées')).toBeVisible()
+    await expect(page.getByText(/1 fait\(s\), 1 tâche\(s\) terminée\(s\)/)).toBeVisible()
     await page.getByRole('button', { name: 'Passer en bulle flottante' }).click()
     await page.getByRole('button', { name: 'Fermer la bulle IA' }).click()
 
@@ -897,7 +898,7 @@ test('Assistant IA latéral : message immédiat, indicateur de réflexion, Markd
     ).toBeVisible()
     await aside.getByRole('button', { name: 'Appliquer' }).click()
     await expect(
-      aside.getByText(/Appliqué : 0 fait\(s\), 0 tâche\(s\) terminée\(s\), 1 créée\(s\)/),
+      aside.getByText(/0 fait\(s\), 0 tâche\(s\) terminée\(s\), 1 créée\(s\)/),
     ).toBeVisible()
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()))
