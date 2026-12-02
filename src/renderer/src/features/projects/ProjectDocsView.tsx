@@ -8,6 +8,7 @@ import {
   Loader2,
   Sparkles,
   Trash2,
+  TriangleAlert,
   X,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -422,7 +423,7 @@ function DocTreeBranch({
   )
 }
 
-function DocPageEditor({
+export function DocPageEditor({
   page,
   allPages,
   saving,
@@ -438,6 +439,37 @@ function DocPageEditor({
   const [title, setTitle] = useState(page.title)
   const [parentId, setParentId] = useState<string | null>(page.parentId)
   const [bodyMarkdown, setBodyMarkdown] = useState(page.bodyMarkdown)
+  // Version de la page sur laquelle porte l'édition locale : permet de détecter une
+  // modification venue d'ailleurs (assistant IA, proposition appliquée…) pendant l'édition.
+  const [basePage, setBasePage] = useState(page)
+  const [externalChange, setExternalChange] = useState(false)
+
+  const matches = (ref: ProjectDocPageSummary) =>
+    title === ref.title && parentId === ref.parentId && bodyMarkdown === ref.bodyMarkdown
+
+  if (page.updatedAt !== basePage.updatedAt) {
+    setBasePage(page)
+    if (matches(page)) {
+      // Notre propre enregistrement (ou changement identique) : rien à resynchroniser.
+      setExternalChange(false)
+    } else if (matches(basePage)) {
+      // Aucune édition locale en cours : on affiche simplement la nouvelle version.
+      setTitle(page.title)
+      setParentId(page.parentId)
+      setBodyMarkdown(page.bodyMarkdown)
+      setExternalChange(false)
+    } else {
+      // Éditions locales non enregistrées : on ne les écrase pas, on prévient.
+      setExternalChange(true)
+    }
+  }
+
+  const reloadFromPage = () => {
+    setTitle(page.title)
+    setParentId(page.parentId)
+    setBodyMarkdown(page.bodyMarkdown)
+    setExternalChange(false)
+  }
 
   const blockedIds = useMemo(() => collectDescendantIds(allPages, page.id), [allPages, page.id])
   const parentOptions = useMemo(
@@ -450,6 +482,21 @@ function DocPageEditor({
 
   return (
     <div className="space-y-4">
+      {externalChange ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-orange/40 bg-orange/10 px-3 py-2 text-xs text-fg"
+        >
+          <TriangleAlert size={16} aria-hidden className="shrink-0 text-orange" />
+          <span className="flex-1">
+            Cette page a été modifiée ailleurs (par exemple par l'assistant IA) pendant que tu
+            l'éditais. Enregistrer maintenant écraserait cette nouvelle version.
+          </span>
+          <Button variant="secondary" onClick={reloadFromPage}>
+            Charger la version à jour
+          </Button>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-end gap-3">
         <label className="min-w-[220px] flex-1 space-y-1">
           <span className="text-xs font-medium text-muted">Titre de la page</span>

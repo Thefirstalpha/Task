@@ -37,7 +37,7 @@ Le build `electron-vite` produit cinq points d'entrée distincts :
 ### Projets, documentation & historique unifié
 
 - CRUD des projets avec statut, couleur, alias/mots-clés pour l'aide au classement (`src/renderer/src/features/projects/`).
-- **Documentation structurée par projet** façon OneNote : sommaire hiérarchique, éditeur Riche ↔ Markdown et propositions IA validables (`ProjectDocsView.tsx`, `src/data/workspace/docs.ts`, `src/main/ai/docs.ts`).
+- **Documentation structurée par projet** façon OneNote : sommaire hiérarchique, éditeur Riche ↔ Markdown et propositions IA validables (`ProjectDocsView.tsx`, `src/data/workspace/docs.ts`, `src/main/ai/docs.ts`). L’éditeur se resynchronise quand la page ouverte est modifiée ailleurs (assistant IA, proposition appliquée) ; s’il y a des éditions locales non enregistrées, il les conserve et propose de charger la version à jour plutôt que de l’écraser.
 - **Historique chronologique unifié** par projet : événements datés, notes de réunion et tâches terminées, avec remontée vers la source d'origine.
 
 ### Notes & éditeur Riche ↔ Markdown
