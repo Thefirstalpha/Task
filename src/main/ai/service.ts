@@ -37,6 +37,8 @@ import {
   type AiChatToolResult,
 } from './assistant'
 import { ApiKeyHelperError, readClaudeHelper, runApiKeyHelper } from './api-key-helper'
+import type { AiUsageFeature } from '@shared/ai/model'
+import type { AiUsageTokens } from '@shared/ai/pricing'
 import { AiClientError, callMessages } from './client'
 import type { AiConfigStore } from './config-store'
 import { buildProjectDocsPrompt, resolveProjectDocProposal } from './docs'
@@ -91,6 +93,23 @@ export class AiService {
     return readClaudeHelper(this.claudeSettingsPath)
   }
 
+  /** Journalise la consommation d'un appel (coût estimé) ; ne fait jamais échouer l'appel IA. */
+  private recordUsage(feature: AiUsageFeature, view: AiConfigView, usage: AiUsageTokens): void {
+    void this.vault
+      .workspace('aiUsageRecord', {
+        feature,
+        provider: view.provider,
+        model: view.model,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        cacheReadTokens: usage.cacheReadTokens,
+        cacheWriteTokens: usage.cacheWriteTokens,
+      })
+      .catch((error: unknown) => {
+        logger.warn(`[IA] Suivi de consommation non enregistré : ${String(error)}`)
+      })
+  }
+
   private async resolveCredential(view: AiConfigView): Promise<string> {
     const secrets = this.config.secrets()
     if (view.authMode === 'token') {
@@ -134,6 +153,7 @@ export class AiService {
       const credential = await this.resolveCredential(view)
       await callMessages({
         fetchImpl: this.fetchImpl,
+        onUsage: (usage) => this.recordUsage('test', view, usage),
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,
@@ -209,6 +229,7 @@ export class AiService {
       const credential = await this.resolveCredential(view)
       const answer = await callMessages({
         fetchImpl: this.fetchImpl,
+        onUsage: (usage) => this.recordUsage('analysis', view, usage),
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,
@@ -288,6 +309,7 @@ export class AiService {
       )
       let answer = await callMessages({
         fetchImpl: this.fetchImpl,
+        onUsage: (usage) => this.recordUsage('chat', view, usage),
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,
@@ -314,6 +336,7 @@ export class AiService {
         )
         answer = await callMessages({
           fetchImpl: this.fetchImpl,
+          onUsage: (usage) => this.recordUsage('chat', view, usage),
           provider: view.provider,
           authMode: view.authMode,
           baseUrl: view.baseUrl,
@@ -466,6 +489,7 @@ export class AiService {
       const credential = await this.resolveCredential(view)
       const answer = await callMessages({
         fetchImpl: this.fetchImpl,
+        onUsage: (usage) => this.recordUsage('briefing', view, usage),
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,
@@ -549,6 +573,7 @@ export class AiService {
       const credential = await this.resolveCredential(view)
       const answer = await callMessages({
         fetchImpl: this.fetchImpl,
+        onUsage: (usage) => this.recordUsage('docs', view, usage),
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,

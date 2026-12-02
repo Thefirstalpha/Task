@@ -6,6 +6,7 @@ import {
   aiDocProposalSchema,
   aiProposalSchema,
 } from '../ai/schemas'
+import { AI_PROVIDERS, AI_USAGE_FEATURES } from '../ai/model'
 import { SOURCE_STATUSES } from '../ingestion/model'
 import { UUID_PATTERN } from '../uuid'
 import { EVENT_TYPES, PROJECT_STATUSES, TASK_COLUMN_STATUSES, TASK_PRIORITIES } from './model'
@@ -277,6 +278,19 @@ export const WORKSPACE_INPUTS = {
     highlightedTaskIds: z.array(idSchema).max(30),
     model: z.string().trim().min(1).max(100),
   }),
+  briefingsList: z.strictObject({
+    limit: z.number().int().min(1).max(366).optional(),
+  }),
+  aiUsageRecord: z.strictObject({
+    feature: z.enum(AI_USAGE_FEATURES),
+    provider: z.enum(AI_PROVIDERS),
+    model: z.string().trim().min(1).max(100),
+    inputTokens: z.number().int().min(0).max(100_000_000),
+    outputTokens: z.number().int().min(0).max(100_000_000),
+    cacheReadTokens: z.number().int().min(0).max(100_000_000),
+    cacheWriteTokens: z.number().int().min(0).max(100_000_000),
+  }),
+  aiUsageSummary: z.strictObject({}),
   aiChatApply: z.strictObject({
     operations: z.array(aiChatOperationSchema).min(1).max(20),
   }),

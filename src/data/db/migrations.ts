@@ -5,6 +5,7 @@ import { SCHEMA_V3 } from './schema-v3'
 import { SCHEMA_V4 } from './schema-v4'
 import { SCHEMA_V5 } from './schema-v5'
 import { SCHEMA_V6 } from './schema-v6'
+import { SCHEMA_V7 } from './schema-v7'
 
 export interface Migration {
   version: number
@@ -28,6 +29,7 @@ export const MIGRATIONS: readonly Migration[] = [
     up: SCHEMA_V5,
   },
   { version: 6, name: 'historique des versions des pages de documentation', up: SCHEMA_V6 },
+  { version: 7, name: 'journal local de consommation IA (tokens, coût estimé)', up: SCHEMA_V7 },
 ]
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0

@@ -4,8 +4,13 @@ import type { AppInfo, UpdateCheckResult, VaultStatus } from '@shared/ipc'
 import { useT } from '../i18n'
 import { getApi } from '../lib/api'
 import { useAiConfig } from '../lib/ai'
+import { useWorkspaceQuery } from '../lib/workspace'
+import { formatTokens, formatUsd } from '../lib/format-usage'
 
 const LogViewerDialog = lazy(() => import('./LogViewerDialog'))
+const AiUsageDialog = lazy(() =>
+  import('./AiUsageDialog').then((module) => ({ default: module.AiUsageDialog })),
+)
 
 /** Barre d'état façon éditeur de code, sur le dégradé d'action (contraste validé ≥ 5:1). */
 export function StatusBar() {
@@ -16,7 +21,10 @@ export function StatusBar() {
   const [checkingManual, setCheckingManual] = useState(false)
   const [manualFeedback, setManualFeedback] = useState<string | null>(null)
   const [logsOpen, setLogsOpen] = useState(false)
+  const [usageOpen, setUsageOpen] = useState(false)
   const aiConfig = useAiConfig()
+  const usageQuery = useWorkspaceQuery('aiUsageSummary', {}, { refetchInterval: 20_000 })
+  const usageMonth = usageQuery.data?.month
   const aiLabel = aiConfig?.ready
     ? t.ai.status.ready
     : aiConfig?.enabled
@@ -131,6 +139,21 @@ export function StatusBar() {
           <span aria-hidden>·</span>
           <button
             type="button"
+            onClick={() => setUsageOpen(true)}
+            title={
+              usageMonth
+                ? `Consommation IA ce mois : ${usageMonth.calls} appel(s), ${formatTokens(usageMonth.inputTokens + usageMonth.outputTokens)} tokens (entrée + sortie), coût estimé ${formatUsd(usageMonth.costUsd)}. Cliquer pour le détail.`
+                : 'Consommation IA : cliquer pour le détail'
+            }
+            className="rounded px-1.5 py-0.5 tk-tabular hover:bg-black/15"
+          >
+            {usageMonth
+              ? `${formatTokens(usageMonth.inputTokens + usageMonth.outputTokens)} tokens · ${formatUsd(usageMonth.costUsd)} ce mois`
+              : 'Consommation IA'}
+          </button>
+          <span aria-hidden>·</span>
+          <button
+            type="button"
             onClick={() => void handleCheckUpdates()}
             disabled={isChecking}
             title={
@@ -147,6 +170,7 @@ export function StatusBar() {
       </footer>
       <Suspense fallback={null}>
         <LogViewerDialog open={logsOpen} onClose={() => setLogsOpen(false)} />
+        <AiUsageDialog open={usageOpen} onClose={() => setUsageOpen(false)} />
       </Suspense>
     </>
   )

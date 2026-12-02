@@ -1,4 +1,4 @@
-import type { DailyBriefingSummary } from '@shared/ai/model'
+import type { DailyBriefingListItem, DailyBriefingSummary } from '@shared/ai/model'
 import { todayIsoDate } from '@shared/dates'
 import { uuidv7 } from '@shared/uuid'
 import type { WorkspaceResult } from '@shared/workspace/model'
@@ -34,6 +34,27 @@ export function getDailyBriefing(
   const row = db.prepare('SELECT * FROM daily_briefing WHERE briefing_date = ?').get(targetDate) as
     BriefingRow | undefined
   return ok(row ? toBriefingSummary(row) : null)
+}
+
+/** Briefings conservés, du plus récent au plus ancien (sans le contenu). */
+export function listDailyBriefings(
+  db: Db,
+  { limit }: WorkspaceInputs['briefingsList'],
+): WorkspaceResult<DailyBriefingListItem[]> {
+  const rows = db
+    .prepare(
+      `SELECT id, briefing_date, model, generated_at FROM daily_briefing
+       ORDER BY briefing_date DESC LIMIT ?`,
+    )
+    .all(limit ?? 90) as Pick<BriefingRow, 'id' | 'briefing_date' | 'model' | 'generated_at'>[]
+  return ok(
+    rows.map((row) => ({
+      id: row.id,
+      briefingDate: row.briefing_date,
+      model: row.model,
+      generatedAt: row.generated_at,
+    })),
+  )
 }
 
 export function saveDailyBriefing(

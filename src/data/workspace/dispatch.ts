@@ -2,7 +2,13 @@ import type { WorkspaceInput, WorkspaceMethod, WorkspaceOutput } from '@shared/w
 import type { WorkspaceResult } from '@shared/workspace/model'
 import type { Db } from '../db/connection'
 import { deleteSourceAnalysis, getSourceAnalysis, saveSourceAnalysis } from './analysis'
-import { applyAiChatOperations, getDailyBriefing, saveDailyBriefing } from './assistant'
+import {
+  applyAiChatOperations,
+  getDailyBriefing,
+  listDailyBriefings,
+  saveDailyBriefing,
+} from './assistant'
+import { recordAiUsage, summarizeAiUsage } from './ai-usage'
 import {
   applyProjectDocProposal,
   createProjectDoc,
@@ -88,6 +94,9 @@ const HANDLERS: HandlerMap = {
   workspaceSearch: (db, input) => searchWorkspace(db, input),
   briefingGet: (db, input) => getDailyBriefing(db, input),
   briefingSave: (db, input) => saveDailyBriefing(db, input),
+  briefingsList: (db, input) => listDailyBriefings(db, input),
+  aiUsageRecord: (db, input) => recordAiUsage(db, input),
+  aiUsageSummary: (db) => summarizeAiUsage(db),
   aiChatApply: (db, input) => applyAiChatOperations(db, input),
   projectDocsList: (db, input) => listProjectDocs(db, input),
   projectDocGet: (db, input) => getProjectDoc(db, input),

@@ -7,6 +7,7 @@ import {
   googleGenerateEndpoint,
   messagesEndpoint,
   parseBaseUrl,
+  extractUsage,
 } from './client'
 
 interface Seen {
@@ -197,5 +198,37 @@ describe('client API Messages', () => {
         retryDelaysMs: [10, 10],
       }),
     ).rejects.toMatchObject({ reason: 'overloaded' })
+  })
+})
+
+describe('extractUsage', () => {
+  it('lit les compteurs Anthropic, y compris cache', () => {
+    expect(
+      extractUsage('anthropic', {
+        usage: {
+          input_tokens: 10,
+          output_tokens: 4,
+          cache_read_input_tokens: 7,
+          cache_creation_input_tokens: 3,
+        },
+      }),
+    ).toEqual({ inputTokens: 10, outputTokens: 4, cacheReadTokens: 7, cacheWriteTokens: 3 })
+  })
+
+  it('lit les compteurs Gemini et compte la réflexion en sortie', () => {
+    expect(
+      extractUsage('google', {
+        usageMetadata: {
+          promptTokenCount: 100,
+          cachedContentTokenCount: 40,
+          candidatesTokenCount: 5,
+          thoughtsTokenCount: 20,
+        },
+      }),
+    ).toEqual({ inputTokens: 60, outputTokens: 25, cacheReadTokens: 40, cacheWriteTokens: 0 })
+  })
+
+  it('renvoie null sans compteurs', () => {
+    expect(extractUsage('anthropic', { content: [] })).toBeNull()
   })
 })

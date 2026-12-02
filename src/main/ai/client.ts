@@ -1,4 +1,5 @@
 import type { AiAuthMode, AiFailureReason, AiProvider } from '@shared/ai/model'
+import type { AiUsageTokens } from '@shared/ai/pricing'
 import { logger } from '../logger'
 import { redact } from '../logger/redact'
 
@@ -55,6 +56,40 @@ export interface MessagesRequest {
   timeoutMs?: number
   retryDelaysMs?: readonly number[]
   fetchImpl?: typeof fetch
+  /** Tokens facturés par le fournisseur pour cet appel (si la réponse les indique). */
+  onUsage?: (usage: AiUsageTokens) => void
+}
+
+function tokenCount(source: unknown, key: string): number {
+  if (typeof source !== 'object' || source === null) return 0
+  const value = (source as Record<string, unknown>)[key]
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : 0
+}
+
+/** Tokens consommés d'après le corps de réponse (`usage` Anthropic, `usageMetadata` Gemini). */
+export function extractUsage(provider: AiProvider, body: unknown): AiUsageTokens | null {
+  if (typeof body !== 'object' || body === null) return null
+  if (provider === 'google') {
+    const meta = (body as { usageMetadata?: unknown }).usageMetadata
+    if (typeof meta !== 'object' || meta === null) return null
+    const cached = tokenCount(meta, 'cachedContentTokenCount')
+    return {
+      inputTokens: Math.max(0, tokenCount(meta, 'promptTokenCount') - cached),
+      // Les tokens de réflexion sont facturés comme des tokens de sortie.
+      outputTokens:
+        tokenCount(meta, 'candidatesTokenCount') + tokenCount(meta, 'thoughtsTokenCount'),
+      cacheReadTokens: cached,
+      cacheWriteTokens: 0,
+    }
+  }
+  const usage = (body as { usage?: unknown }).usage
+  if (typeof usage !== 'object' || usage === null) return null
+  return {
+    inputTokens: tokenCount(usage, 'input_tokens'),
+    outputTokens: tokenCount(usage, 'output_tokens'),
+    cacheReadTokens: tokenCount(usage, 'cache_read_input_tokens'),
+    cacheWriteTokens: tokenCount(usage, 'cache_creation_input_tokens'),
+  }
 }
 
 const RETRYABLE_STATUSES = new Set([429, 503, 529])
@@ -244,6 +279,16 @@ export async function callMessages(request: MessagesRequest): Promise<string> {
   } catch {
     logger.warn(`[IA] Réponse JSON invalide de ${provider} (${endpoint}).`)
     throw new AiClientError('bad-response', 'Réponse JSON invalide')
+  }
+
+  // Les tokens sont facturés même si la réponse est ensuite jugée inexploitable.
+  const usage = extractUsage(provider, body)
+  if (usage && request.onUsage) {
+    try {
+      request.onUsage(usage)
+    } catch {
+      // Le suivi de consommation ne doit jamais faire échouer l'appel.
+    }
   }
 
   const text = provider === 'google' ? extractGoogleText(body) : extractAnthropicText(body)

@@ -15,6 +15,7 @@ import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { MarkdownView } from '../../components/MarkdownView'
 import { StartupLoader } from '../../components/StartupLoader'
+import { todayIsoDate } from '@shared/dates'
 import { useT } from '../../i18n'
 import { useAiConfig } from '../../lib/ai'
 import { getApi } from '../../lib/api'
@@ -33,13 +34,21 @@ export default function CockpitPage() {
   const t = useT()
   const aiConfig = useAiConfig()
   const overview = useWorkspaceQuery('workspaceOverview', {})
-  const briefingQuery = useWorkspaceQuery('briefingGet', {})
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  const briefingQuery = useWorkspaceQuery('briefingGet', selectedDate ? { date: selectedDate } : {})
+  const briefingsQuery = useWorkspaceQuery('briefingsList', {})
   const updateTask = useWorkspaceMutation('taskUpdate')
   const [briefingBusy, setBriefingBusy] = useState(false)
   const [briefingError, setBriefingError] = useState<string | null>(null)
 
   const data = overview.data
   const briefing = briefingQuery.data
+  const todayIso = todayIsoDate()
+  const isToday = !selectedDate || selectedDate === todayIso
+  // Jours proposés : aujourd'hui (même sans briefing encore) puis les briefings archivés.
+  const dates = Array.from(
+    new Set([todayIso, ...(briefingsQuery.data ?? []).map((item) => item.briefingDate)]),
+  ).sort((a, b) => (a < b ? 1 : -1))
 
   if (overview.isLoading && !data) {
     return <StartupLoader label="Chargement de l’espace de travail…" />
@@ -54,6 +63,7 @@ export default function CockpitPage() {
         const base = t.ai.errors[outcome.reason]
         setBriefingError(outcome.detail ? `${base} (${outcome.detail})` : base)
       } else {
+        setSelectedDate(null)
         await queryClient.invalidateQueries({ queryKey: ['workspace'] })
       }
     } finally {
@@ -182,27 +192,59 @@ export default function CockpitPage() {
             : 'Synthèse actionnable de tes priorités, relances et projets du jour.'
         }
         actions={
-          <Button
-            variant="secondary"
-            disabled={briefingBusy || !aiConfig?.ready}
-            onClick={() => void refreshBriefing()}
-          >
-            <RefreshCw size={14} aria-hidden />
-            {briefingBusy
-              ? 'Génération…'
-              : briefing
-                ? 'Actualiser le briefing'
-                : 'Générer le briefing'}
-          </Button>
+          isToday ? (
+            <Button
+              variant="secondary"
+              disabled={briefingBusy || !aiConfig?.ready}
+              onClick={() => void refreshBriefing()}
+            >
+              <RefreshCw size={14} aria-hidden />
+              {briefingBusy
+                ? 'Génération…'
+                : briefing
+                  ? 'Actualiser le briefing'
+                  : 'Générer le briefing'}
+            </Button>
+          ) : (
+            <Button variant="ghost" onClick={() => setSelectedDate(null)}>
+              Revenir au briefing du jour
+            </Button>
+          )
         }
       >
+        {dates.length > 1 ? (
+          <label className="mb-3 flex items-center gap-2 text-xs text-muted">
+            <span>Briefings précédents</span>
+            <select
+              aria-label="Choisir un briefing"
+              value={selectedDate ?? todayIso}
+              onChange={(event) =>
+                setSelectedDate(event.target.value === todayIso ? null : event.target.value)
+              }
+              className="rounded-md border border-border bg-surface-1 px-2 py-1 text-xs text-fg focus:border-pink focus:outline-none"
+            >
+              {dates.map((date) => (
+                <option key={date} value={date}>
+                  {date === todayIso ? `Aujourd’hui (${date})` : date}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         {briefingError ? (
           <p role="alert" className="mb-2 text-xs text-danger">
             {briefingError}
           </p>
         ) : null}
         {briefing ? (
-          <MarkdownView content={briefing.summaryMarkdown} headingVariant="accent" />
+          <>
+            {!isToday ? (
+              <p className="mb-2 text-[11px] text-muted">
+                Briefing archivé du {briefing.briefingDate} (lecture seule).
+              </p>
+            ) : null}
+            <MarkdownView content={briefing.summaryMarkdown} headingVariant="accent" />
+          </>
         ) : (
           <p className="flex items-center gap-2 text-xs text-muted">
             <Sparkles size={15} aria-hidden className="shrink-0 text-violet" />

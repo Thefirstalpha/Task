@@ -1,7 +1,13 @@
 /**
  * Contrat du domaine Workspace : une méthode = un canal IPC = une fonction preload (`window.task.workspace`).
  */
-import type { AiDocProposal, AiProposal, DailyBriefingSummary } from '../ai/model'
+import type {
+  AiDocProposal,
+  AiProposal,
+  AiUsageSummary,
+  DailyBriefingListItem,
+  DailyBriefingSummary,
+} from '../ai/model'
 import type {
   NoteSummary,
   ProjectDocPageSummary,
@@ -65,6 +71,9 @@ export interface WorkspaceOutputs {
   workspaceSearch: SearchResultItem[]
   briefingGet: DailyBriefingSummary | null
   briefingSave: DailyBriefingSummary
+  briefingsList: DailyBriefingListItem[]
+  aiUsageRecord: null
+  aiUsageSummary: AiUsageSummary
   aiChatApply: {
     eventIds: string[]
     noteIds: string[]
@@ -129,6 +138,9 @@ export const WORKSPACE_METHODS = [
   'workspaceSearch',
   'briefingGet',
   'briefingSave',
+  'briefingsList',
+  'aiUsageRecord',
+  'aiUsageSummary',
   'aiChatApply',
   'projectDocsList',
   'projectDocGet',
@@ -163,6 +175,8 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'sourceAnalysisGet',
   'workspaceSearch',
   'briefingGet',
+  'briefingsList',
+  'aiUsageSummary',
   'projectDocsList',
   'projectDocGet',
   'projectDocRevisionsList',

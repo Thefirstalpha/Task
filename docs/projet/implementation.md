@@ -33,6 +33,8 @@ Le build `electron-vite` produit cinq points d'entrée distincts :
 ### Cockpit & briefing quotidien
 
 - Vue d'accueil (`src/renderer/src/features/cockpit/CockpitPage.tsx`) regroupant les tâches du jour, les échéances, les alertes et le **briefing quotidien généré par l'IA**.
+- **Ouverture de l'application** : si l'IA est configurée, le briefing du jour est généré une seule fois par session (`AppShell.tsx`, `generateBriefing({ force: false })`), et ne l'est pas s'il existe déjà. Les briefings précédents restent consultables dans le cockpit (sélecteur de date, `briefingsList` puis `briefingGet { date }`, lecture seule) — [ADR-018](../architecture/decisions.md).
+- **Consommation IA** : chaque appel réussi enregistre ses tokens (entrée, sortie, cache) et son coût estimé local dans `ai_usage` (schéma v7). Un résumé mois / aujourd'hui / total, par fonctionnalité et par modèle, s'affiche en bas à droite de la barre d'état et dans une fenêtre de détail (`AiUsageDialog.tsx`, `src/shared/ai/pricing.ts`) — [ADR-019](../architecture/decisions.md).
 
 ### Projets, documentation & historique unifié
 

@@ -186,6 +186,39 @@ export interface DailyBriefingSummary {
   generatedAt: string
 }
 
+/** Entrée de l'historique des briefings (le contenu se lit avec `briefingGet { date }`). */
+export interface DailyBriefingListItem {
+  id: string
+  briefingDate: string
+  model: string
+  generatedAt: string
+}
+
+/** Fonctionnalité à l'origine d'un appel IA (suivi de consommation). */
+export const AI_USAGE_FEATURES = ['test', 'analysis', 'chat', 'briefing', 'docs'] as const
+export type AiUsageFeature = (typeof AI_USAGE_FEATURES)[number]
+
+export interface AiUsageTotals {
+  calls: number
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  /** Somme des coûts estimés des appels dont le modèle a un tarif connu. */
+  costUsd: number
+  /** Appels dont le modèle n'a pas de tarif connu (exclus de `costUsd`). */
+  unpricedCalls: number
+}
+
+export interface AiUsageSummary {
+  today: AiUsageTotals
+  month: AiUsageTotals
+  allTime: AiUsageTotals
+  firstRecordedAt: string | null
+  monthByFeature: (AiUsageTotals & { feature: AiUsageFeature })[]
+  monthByModel: (AiUsageTotals & { model: string })[]
+}
+
 export type AiBriefingOutcome =
   | { ok: true; briefing: DailyBriefingSummary }
   | { ok: false; reason: AiFailureReason; detail?: string }

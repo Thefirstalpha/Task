@@ -148,3 +148,22 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - Identifiant entier auto-incrémenté (les triggers ne peuvent pas générer d'UUIDv7) : il ne sort pas du domaine documentation et sert d'ordre chronologique fiable.
   - Consultation en lecture seule (`projectDocRevisionsList`, `DocHistoryDialog`) avec diff par rapport à la version précédente via `TextDiffView` (ADR-015). Les révisions suivent la page (suppression en cascade) et restent dans la base chiffrée locale.
 - **Conséquences** : toute modification de documentation, en particulier celles de l'IA, devient traçable et consultable a posteriori. Pas de restauration ni de politique de rétention à ce stade : la volumétrie (texte Markdown) reste faible pour un usage individuel ; une purge ou une restauration pourront faire l'objet d'une ADR ultérieure si le besoin est validé.
+
+## ADR-018 — Briefing quotidien généré à l'ouverture et historique consultable
+
+- **Statut** : acceptée (2026-12-02).
+- **Contexte** : le briefing était généré seulement sur demande dans le cockpit ; un oubli faisait perdre la synthèse du jour, et les briefings passés étaient écrasés au premier rafraîchissement du jour.
+- **Décision** :
+  - À l'ouverture de l'application, si l'IA est configurée, un appel `generateBriefing({ force: false })` est lancé une seule fois par session. Le cache `daily_briefing` (une ligne par date) court-circuite la génération si le briefing du jour existe déjà ; les erreurs restent silencieuses et la génération manuelle reste disponible.
+  - Le cockpit liste les briefings existants (`briefingsList`, sans contenu, plus récent d'abord) et affiche celui d'une date choisie (`briefingGet { date }`) en lecture seule. « Actualiser » ne concerne que le jour courant.
+- **Conséquences** : la synthèse du jour est présente sans action, et l'historique reste consultable. Le briefing n'est plus régénéré automatiquement en cours de journée ; l'actualisation reste manuelle. Une génération à l'ouverture consomme des tokens une fois par jour.
+
+## ADR-019 — Suivi local de la consommation IA (tokens et coût estimé)
+
+- **Statut** : acceptée (2026-12-02).
+- **Contexte** : l'utilisateur veut voir combien l'application consomme en tokens et en dollars, sans passer par la console du fournisseur ni une passerelle d'entreprise qui ne renvoie pas de facture.
+- **Décision** :
+  - Le client IA lit les compteurs renvoyés par le fournisseur (`usage` Anthropic, `usageMetadata` Gemini) et les transmet à `AiService`, qui les enregistre dans `ai_usage` (schéma v7). L'enregistrement est asynchrone et ne fait jamais échouer l'appel. Seuls les appels réussis sont comptés.
+  - Le coût est une **estimation locale** à partir d'une table de tarifs publics (`src/shared/ai/pricing.ts`) : entrée, sortie, lecture et écriture de cache, prompt long de Haiku 5.5. Les tarifs sont figés à l'enregistrement. Un modèle sans tarif connu est compté en tokens seulement.
+  - La barre d'état affiche la consommation du mois (tokens et coût) ; une fenêtre donne aujourd'hui / mois / total, par fonctionnalité et par modèle.
+- **Conséquences** : aucune donnée de contenu n'est conservée, seulement des compteurs. Le montant n'est pas une facture : une passerelle d'entreprise, un contrat négocié ou un tarif Bedrock / Vertex peuvent différer. Les tarifs sont à mettre à jour à la main quand Anthropic les modifie.
