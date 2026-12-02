@@ -110,3 +110,11 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - Indexation plein texte FTS5 (`kind = 'doc'`) avec navigation directe vers `/projects/:id?tab=docs&docId=:docId` depuis `Ctrl+K`.
   - L'IA propose des créations ou mises à jour de pages (`proposeProjectDocs` -> `project_doc_proposal`) à partir de la documentation existante, des tâches, des notes et des événements récents, mais **n'écrit jamais directement** : l'utilisateur coche et valide explicitement les opérations à appliquer. Le prompt système interdit explicitement de générer une page ou section résumant l'avancement des tâches (déjà couvert par l'onglet Tâches) afin de concentrer la documentation sur la connaissance durable du projet.
 - **Conséquences** : connaissance projet centralisée, traçable et maîtrisée par l'utilisateur sans dérive silencieuse de l'IA.
+
+## ADR-014 — Appels IA sortants via la pile réseau Chromium (proxy système)
+
+- **Statut** : acceptée (2026-12-01).
+- **Contexte** : derrière un proxy VPN d'entreprise, l'URL du fournisseur IA répondait dans le navigateur mais l'application échouait avec `fetch failed`. Le `fetch` global de Node (undici), utilisé jusqu'ici dans le process `main`, ignore la configuration proxy de Windows (proxy système, script PAC/WPAD) et le magasin de certificats Windows.
+- **Décision** : les appels fournisseur passent par `session.fetch` d'Electron sur une partition en mémoire dédiée (`outbound-http`, `src/main/net/outbound-fetch.ts`), injectée dans `AiService`. Cette partition ne partage ni cookies ni cache avec le renderer et n'a aucun gestionnaire `webRequest`. Le client HTTP (`src/main/ai/client.ts`) garde son implémentation injectable (tests), sans redirection suivie.
+- **Conséquences** : prise en charge transparente des proxys, VPN et certificats d'entreprise identique au navigateur ; aucune dépendance ajoutée ; les messages d'erreur réseau deviennent explicites (`net::ERR_…`).
+

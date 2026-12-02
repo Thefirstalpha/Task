@@ -11,6 +11,7 @@ import { IngestionParserHost } from './ingestion/parser-host'
 import { registerIpcHandlers } from './ipc/register'
 import { initFileLogging, logger } from './logger'
 import { installApplicationMenu } from './menu'
+import { outboundFetch } from './net/outbound-fetch'
 import { APP_ENTRY_URL, APP_ORIGIN, registerAppScheme, serveAppProtocol } from './protocol'
 import { buildContentSecurityPolicy } from './security/csp'
 import { hardenSession, hardenWebContents } from './security/hardening'
@@ -131,7 +132,7 @@ async function start(): Promise<void> {
     join(app.getPath('userData'), 'ai-config.json'),
     electronSecureStorage(),
   )
-  const ai = new AiService({ config: aiConfig, vault })
+  const ai = new AiService({ config: aiConfig, vault, fetchImpl: outboundFetch })
 
   registerIpcHandlers({ settings, vault, ingestion, ai, isTrustedSender: isTrustedUrl })
 

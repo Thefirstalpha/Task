@@ -52,6 +52,8 @@ interface AiServiceDependencies {
   vault: Pick<VaultManager, 'status' | 'workspace'>
   /** Chemin du `settings.json` Claude (surchargeable pour les tests). */
   claudeSettingsPath?: string
+  /** Implémentation HTTP des appels fournisseur (pile réseau Chromium en production). */
+  fetchImpl?: typeof fetch
 }
 
 function unwrap<T>(result: WorkspaceResult<T>): T {
@@ -68,10 +70,12 @@ export class AiService {
   private readonly config: AiConfigStore
   private readonly vault: AiServiceDependencies['vault']
   private readonly claudeSettingsPath: string
+  private readonly fetchImpl: typeof fetch | undefined
 
-  constructor({ config, vault, claudeSettingsPath }: AiServiceDependencies) {
+  constructor({ config, vault, claudeSettingsPath, fetchImpl }: AiServiceDependencies) {
     this.config = config
     this.vault = vault
+    this.fetchImpl = fetchImpl
     this.claudeSettingsPath = claudeSettingsPath ?? join(homedir(), '.claude', 'settings.json')
   }
 
@@ -129,6 +133,7 @@ export class AiService {
       )
       const credential = await this.resolveCredential(view)
       await callMessages({
+        fetchImpl: this.fetchImpl,
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,
@@ -203,6 +208,7 @@ export class AiService {
       const prompts = buildAnalysisPrompt({ ...source, rawText }, context)
       const credential = await this.resolveCredential(view)
       const answer = await callMessages({
+        fetchImpl: this.fetchImpl,
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,
@@ -281,6 +287,7 @@ export class AiService {
         globalDocsSummary,
       )
       let answer = await callMessages({
+        fetchImpl: this.fetchImpl,
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,
@@ -306,6 +313,7 @@ export class AiService {
           toolResults,
         )
         answer = await callMessages({
+          fetchImpl: this.fetchImpl,
           provider: view.provider,
           authMode: view.authMode,
           baseUrl: view.baseUrl,
@@ -457,6 +465,7 @@ export class AiService {
 
       const credential = await this.resolveCredential(view)
       const answer = await callMessages({
+        fetchImpl: this.fetchImpl,
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,
@@ -539,6 +548,7 @@ export class AiService {
 
       const credential = await this.resolveCredential(view)
       const answer = await callMessages({
+        fetchImpl: this.fetchImpl,
         provider: view.provider,
         authMode: view.authMode,
         baseUrl: view.baseUrl,
