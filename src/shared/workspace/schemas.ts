@@ -283,6 +283,9 @@ export const WORKSPACE_INPUTS = {
   projectDocsList: z.strictObject({
     projectId: idSchema,
   }),
+  projectDocGet: z.strictObject({
+    id: idSchema,
+  }),
   projectDocCreate: z.strictObject({
     projectId: idSchema,
     parentId: idSchema.nullable().optional(),

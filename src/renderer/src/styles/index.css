@@ -131,6 +131,16 @@
       var(--tk-gradient-sunset) border-box;
   }
 
+  /* — Diff de texte (aperçu des modifications IA) : teinte de statut en fond, texte neutre — */
+  .tk-diff-added {
+    background: color-mix(in srgb, var(--tk-status-good) 16%, transparent);
+    box-shadow: inset 2px 0 0 var(--tk-status-good);
+  }
+  .tk-diff-removed {
+    background: color-mix(in srgb, var(--tk-status-critical) 16%, transparent);
+    box-shadow: inset 2px 0 0 var(--tk-status-critical);
+  }
+
   /* — Boutons — */
   .tk-btn {
     display: inline-flex;

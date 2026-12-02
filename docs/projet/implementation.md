@@ -60,7 +60,7 @@ Le build `electron-vite` produit cinq points d'entrée distincts :
 - Configuration fournisseur dans les paramètres (`src/renderer/src/features/settings/AiSettingsCard.tsx`) : authentification par **token / clé API** ou via **`apiKeyHelper`** PowerShell (`src/main/ai/api-key-helper.ts`).
 - Appels fournisseur via la pile réseau Chromium (`src/main/net/outbound-fetch.ts`) : proxy système / PAC des VPN et certificats Windows pris en compte ([ADR-014](../architecture/decisions.md)).
 - Analyse IA avec **file de validation humaine obligatoire** (`AiReviewCard.tsx`) : découpage multi-sujets (split), détection des actions attendues, proposition de projet ou d'axe transverse, rapprochement des e-mails de réponse.
-- **Bulle / chat IA** (`src/main/ai/assistant.ts`, `src/data/workspace/assistant.ts`) permettant de piloter l'application en langage naturel avec aperçu et confirmation des actions avant écriture.
+- **Bulle / chat IA** (`src/main/ai/assistant.ts`, `src/data/workspace/assistant.ts`) permettant de piloter l'application en langage naturel avec aperçu et confirmation des actions avant écriture. Les mises à jour de pages de documentation proposées affichent un **diff ligne à ligne façon `git diff`** (titre, lignes ajoutées/supprimées, contexte replié) calculé côté renderer entre la version actuelle (`projectDocGet`) et la proposition (`src/shared/text-diff.ts`, `src/renderer/src/components/TextDiffView.tsx`) — [ADR-015](../architecture/decisions.md).
 
 ---
 

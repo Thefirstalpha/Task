@@ -71,6 +71,11 @@ describe('Documentation structurée par projet', () => {
     })
     expect(upd.ok).toBe(true)
 
+    const fetched = dispatchWorkspace(db, 'projectDocGet', { id: root.value.id })
+    if (!fetched.ok) throw new Error('projectDocGet failed')
+    expect(fetched.value.bodyMarkdown).toContain('WebAuthn')
+    expect(fetched.value.projectId).toBe(p.value.id)
+
     const oldFts = dispatchWorkspace(db, 'workspaceSearch', { query: 'PKCE' })
     if (!oldFts.ok) throw new Error('oldFts failed')
     expect(oldFts.value).toHaveLength(0)
@@ -84,6 +89,7 @@ describe('Documentation structurée par projet', () => {
     if (!afterDelete.ok) throw new Error('afterDelete failed')
     expect(afterDelete.value).toHaveLength(1)
     expect(afterDelete.value[0]?.parentId).toBeNull()
+    expect(dispatchWorkspace(db, 'projectDocGet', { id: root.value.id }).ok).toBe(false)
   })
 
   it('sauvegarde et applique une proposition IA de documentation après validation', () => {

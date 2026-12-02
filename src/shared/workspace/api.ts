@@ -73,6 +73,7 @@ export interface WorkspaceOutputs {
     updatedDocPageIds: string[]
   }
   projectDocsList: ProjectDocPageSummary[]
+  projectDocGet: ProjectDocPageSummary
   projectDocCreate: { id: string }
   projectDocUpdate: null
   projectDocDelete: null
@@ -128,6 +129,7 @@ export const WORKSPACE_METHODS = [
   'briefingSave',
   'aiChatApply',
   'projectDocsList',
+  'projectDocGet',
   'projectDocCreate',
   'projectDocUpdate',
   'projectDocDelete',
@@ -159,6 +161,7 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'workspaceSearch',
   'briefingGet',
   'projectDocsList',
+  'projectDocGet',
   'projectDocProposalGet',
 ])
 

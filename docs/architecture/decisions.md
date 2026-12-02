@@ -118,3 +118,13 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
 - **Décision** : les appels fournisseur passent par `session.fetch` d'Electron sur une partition en mémoire dédiée (`outbound-http`, `src/main/net/outbound-fetch.ts`), injectée dans `AiService`. Cette partition ne partage ni cookies ni cache avec le renderer et n'a aucun gestionnaire `webRequest`. Le client HTTP (`src/main/ai/client.ts`) garde son implémentation injectable (tests), sans redirection suivie.
 - **Conséquences** : prise en charge transparente des proxys, VPN et certificats d'entreprise identique au navigateur ; aucune dépendance ajoutée ; les messages d'erreur réseau deviennent explicites (`net::ERR_…`).
 
+## ADR-015 — Aperçu « git diff » des mises à jour de documentation proposées par l'IA
+
+- **Statut** : acceptée (2026-12-02).
+- **Contexte** : dans la bulle IA, une opération `update_doc_page` n'affichait que le titre de la page (« Mettre à jour la doc : « … » ») ; l'utilisateur validait un remplacement intégral du contenu sans voir ce qui changeait, contraire au principe de traçabilité et de validation humaine.
+- **Décision** :
+  - Nouvelle lecture seule `projectDocGet { id }` (workspace) pour obtenir la version **actuelle** de la page au moment de la revue ; le plan IA et le contrat `aiChatApply` restent inchangés.
+  - Diff ligne à ligne maison (`src/shared/text-diff.ts` : plus longue sous-séquence commune après élagage des préfixes/suffixes communs, repli en remplacement intégral au-delà de 4 M cellules), **sans dépendance ajoutée**.
+  - Rendu `TextDiffView` en texte brut (aucun HTML interprété) : numéros de ligne, signes `+` / `−` doublant la couleur, fonds teintés par les statuts fixes `--tk-status-good` / `--tk-status-critical`, plages inchangées repliées (3 lignes de contexte).
+- **Conséquences** : l'utilisateur voit exactement ce qui sera écrit avant de cocher « Appliquer » ; le composant est réutilisable pour d'autres aperçus de modifications de texte.
+

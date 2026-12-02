@@ -70,6 +70,20 @@ export function listProjectDocs(
   return ok(rows.map(toDocPageSummary))
 }
 
+export function getProjectDoc(
+  db: Db,
+  input: WorkspaceInput<'projectDocGet'>,
+): WorkspaceResult<WorkspaceOutput<'projectDocGet'>> {
+  const row = db
+    .prepare(
+      `SELECT id, project_id, parent_id, title, body_markdown, position, ai_suggested, created_at, updated_at
+       FROM project_doc_page
+       WHERE id = ?`,
+    )
+    .get(input.id) as DocPageRow | undefined
+  return row ? ok(toDocPageSummary(row)) : fail('not-found')
+}
+
 export function createProjectDoc(
   db: Db,
   input: WorkspaceInput<'projectDocCreate'>,
