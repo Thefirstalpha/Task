@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   markdownToPlainText,
   parseInlineRuns,
+  parseMarkdownTable,
   parseMarkdownToBlocks,
   plainTextFromInline,
   serializeBlocksToMarkdown,
@@ -90,5 +91,45 @@ describe('markdown-blocks', () => {
     expect(markdownToPlainText('## Contexte\n\nRevue **PRA** avec `Marc`.\n\n- Point 1')).toBe(
       'Contexte · Revue PRA avec Marc. · Point 1',
     )
+  })
+
+  it('reconnaît les tableaux GFM, y compris avec une ligne de délimitation incomplète', () => {
+    const source = [
+      'Systèmes concernés :',
+      '',
+      '| Système | Rôle | Intégration |',
+      '|---|---|',
+      "| Palominow | Outil ITSM | Consommateur de l'API DDI |",
+      "| Network Experience | Chatbot IA | Consommateur de l'API DDI |",
+      '',
+      'Suite du texte.',
+    ].join('\n')
+
+    const blocks = parseMarkdownToBlocks(source)
+    expect(blocks.map((b) => b.type)).toEqual(['paragraph', 'table', 'paragraph'])
+    expect(serializeBlocksToMarkdown(blocks)).toBe(source)
+
+    const table = blocks[1]?.type === 'table' ? parseMarkdownTable(blocks[1].text) : null
+    expect(table?.header).toEqual(['Système', 'Rôle', 'Intégration'])
+    expect(table?.rows).toEqual([
+      ['Palominow', 'Outil ITSM', "Consommateur de l'API DDI"],
+      ['Network Experience', 'Chatbot IA', "Consommateur de l'API DDI"],
+    ])
+    expect(markdownToPlainText(source)).toContain('Palominow · Outil ITSM')
+  })
+
+  it('gère alignements, bords facultatifs, pipes échappés ou dans du code', () => {
+    const table = parseMarkdownTable(
+      ['Nom | Valeur | Note', ':--- | :---: | ---:', 'a \\| b | `x | y` | **ok**', 'seul'].join(
+        '\n',
+      ),
+    )
+    expect(table.align).toEqual(['left', 'center', 'right'])
+    expect(table.rows).toEqual([
+      ['a | b', '`x | y`', '**ok**'],
+      ['seul', '', ''],
+    ])
+    // Une ligne `---` seule reste un séparateur, pas un tableau.
+    expect(parseMarkdownToBlocks('Texte\n---').map((b) => b.type)).toEqual(['paragraph', 'divider'])
   })
 })

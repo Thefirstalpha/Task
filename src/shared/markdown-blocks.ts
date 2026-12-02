@@ -12,6 +12,8 @@ export type MarkdownBlock =
   | { id: string; type: 'todo'; checked: boolean; text: string }
   | { id: string; type: 'quote'; text: string }
   | { id: string; type: 'code'; language: string; text: string }
+  /** Tableau GFM : `text` conserve le Markdown source (aller-retour sans perte), cf. `parseMarkdownTable`. */
+  | { id: string; type: 'table'; text: string }
   | { id: string; type: 'divider' }
 
 export type InlineRun =
@@ -20,6 +22,84 @@ export type InlineRun =
   | { kind: 'italic'; value: string }
   | { kind: 'link'; value: string; href: string }
   | { kind: 'code'; value: string }
+
+export type TableAlign = 'left' | 'center' | 'right' | null
+
+export interface MarkdownTable {
+  header: string[]
+  align: TableAlign[]
+  rows: string[][]
+}
+
+/** Ligne de délimitation d'un tableau GFM (`| --- | :---: |`) : au moins un `|` et un `-` par cellule. */
+const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/
+
+function isTableDelimiter(line: string): boolean {
+  return line.includes('|') && TABLE_DELIMITER.test(line)
+}
+
+/**
+ * Découpe une ligne de tableau en cellules : `|` de bord facultatifs, `\|` échappé et `|` à
+ * l'intérieur d'un `` `code` `` conservés dans la cellule.
+ */
+export function splitTableRow(line: string): string[] {
+  let body = line.trim()
+  if (body.startsWith('|')) body = body.slice(1)
+  if (body.endsWith('|') && !body.endsWith('\\|')) body = body.slice(0, -1)
+
+  const cells: string[] = []
+  let current = ''
+  let inCode = false
+  for (let i = 0; i < body.length; i++) {
+    const char = body[i]
+    if (char === '\\' && body[i + 1] === '|') {
+      current += '|'
+      i++
+    } else if (char === '`') {
+      inCode = !inCode
+      current += char
+    } else if (char === '|' && !inCode) {
+      cells.push(current.trim())
+      current = ''
+    } else {
+      current += char
+    }
+  }
+  cells.push(current.trim())
+  return cells
+}
+
+function alignOf(cell: string): TableAlign {
+  const left = cell.startsWith(':')
+  const right = cell.endsWith(':')
+  if (left && right) return 'center'
+  if (right) return 'right'
+  if (left) return 'left'
+  return null
+}
+
+/**
+ * Structure un bloc tableau. Tolérant : si l'en-tête, la ligne de délimitation et les lignes n'ont
+ * pas le même nombre de colonnes (fréquent dans le Markdown généré par une IA), on retient le plus
+ * grand nombre et on complète par des cellules vides plutôt que de masquer du contenu.
+ */
+export function parseMarkdownTable(text: string): MarkdownTable {
+  const lines = text
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+  const header = splitTableRow(lines[0] ?? '')
+  const delimiter =
+    lines[1] !== undefined && isTableDelimiter(lines[1]) ? splitTableRow(lines[1]) : []
+  const rows = lines.slice(delimiter.length > 0 ? 2 : 1).map(splitTableRow)
+  const columns = Math.max(header.length, ...rows.map((row) => row.length))
+  const pad = (cells: string[]) => Array.from({ length: columns }, (_, i) => cells[i] ?? '')
+  return {
+    header: pad(header),
+    align: Array.from({ length: columns }, (_, i) => alignOf(delimiter[i] ?? '')),
+    rows: rows.map(pad),
+  }
+}
 
 function makeIdFactory(): () => string {
   let seq = 0
@@ -61,6 +141,22 @@ export function parseMarkdownToBlocks(markdown: string): MarkdownBlock[] {
     // Ligne vide séparatrice : ignorée entre blocs, ou paragraphe vide si isolée
     if (line.trim() === '') {
       index += 1
+      continue
+    }
+
+    // Tableau GFM : ligne d'en-tête contenant `|` suivie d'une ligne de délimitation
+    if (line.includes('|') && isTableDelimiter(lines[index + 1] ?? '')) {
+      const tableLines = [line, lines[index + 1] ?? '']
+      index += 2
+      while (
+        index < lines.length &&
+        (lines[index] ?? '').trim() !== '' &&
+        (lines[index] ?? '').includes('|')
+      ) {
+        tableLines.push(lines[index] ?? '')
+        index += 1
+      }
+      blocks.push({ id: nextId(), type: 'table', text: tableLines.join('\n') })
       continue
     }
 
@@ -168,6 +264,9 @@ export function serializeBlocksToMarkdown(blocks: readonly MarkdownBlock[]): str
       case 'code':
         lines.push(`\`\`\`${block.language}`, block.text, '```')
         break
+      case 'table':
+        lines.push(block.text)
+        break
       case 'divider':
         lines.push('---')
         break
@@ -250,6 +349,14 @@ export function markdownToPlainText(markdown: string): string {
   const parts: string[] = []
   for (const block of parseMarkdownToBlocks(markdown)) {
     if (block.type === 'divider') continue
+    if (block.type === 'table') {
+      const table = parseMarkdownTable(block.text)
+      for (const cell of [...table.header, ...table.rows.flat()]) {
+        const text = plainTextFromInline(cell)
+        if (text) parts.push(text)
+      }
+      continue
+    }
     const text = plainTextFromInline(block.text)
     if (text) parts.push(text)
   }

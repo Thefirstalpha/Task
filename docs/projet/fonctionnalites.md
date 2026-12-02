@@ -80,3 +80,4 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 | G06 | Liens Markdown cliquables (notes, documentation, bulle IA) ouverts dans le navigateur système                               | Besoin  | M6+         | ✅     |
 | G07 | Trace persistante dans le fil de la bulle IA des actions validées (opérations appliquées, bilan, actions non retenues)      | Besoin  | M6+         | ✅     |
 | G08 | Historique consultable des versions des pages de documentation (auteur utilisateur/IA, diff avec la version précédente)     | Besoin  | M6+         | ✅     |
+| G09 | Rendu des tableaux Markdown (GFM) dans la documentation, les notes et la bulle IA, édition en Markdown depuis le mode Riche | Besoin  | M6+         | ✅     |

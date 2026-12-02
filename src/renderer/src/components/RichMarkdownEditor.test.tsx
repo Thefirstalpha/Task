@@ -56,4 +56,17 @@ describe('RichMarkdownEditor', () => {
     Reflect.deleteProperty(window, 'task')
   })
 
+  it('affiche un tableau en mode Riche et l’édite en Markdown au clic', () => {
+    render(<Harness initial={['| A | B |', '|---|---|', '| 1 | 2 |'].join('\n')} />)
+
+    expect(screen.getByRole('cell', { name: '2' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier le tableau' }))
+
+    const textarea = screen.getByRole('textbox', { name: 'Tableau Markdown' })
+    fireEvent.change(textarea, { target: { value: '| A | B |\n|---|---|\n| 1 | 3 |' } })
+    expect(screen.getByTestId('raw').textContent).toBe('| A | B |\n|---|---|\n| 1 | 3 |')
+
+    fireEvent.blur(textarea)
+    expect(screen.getByRole('cell', { name: '3' })).toBeInTheDocument()
+  })
 })

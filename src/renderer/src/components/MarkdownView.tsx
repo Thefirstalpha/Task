@@ -1,5 +1,10 @@
 import { useMemo } from 'react'
-import { parseInlineRuns, parseMarkdownToBlocks } from '@shared/markdown-blocks'
+import {
+  parseInlineRuns,
+  parseMarkdownTable,
+  parseMarkdownToBlocks,
+  type TableAlign,
+} from '@shared/markdown-blocks'
 import { ContentLink } from './ContentLink'
 
 /** Rendu sûr d'une ligne Markdown inline (gras, italique, code) sans HTML brut. */
@@ -31,6 +36,54 @@ export function InlineMarkdownText({ text }: { text: string }) {
         return <span key={index}>{run.value}</span>
       })}
     </>
+  )
+}
+
+const ALIGN_CLASS: Record<Exclude<TableAlign, null>, string> = {
+  left: 'text-left',
+  center: 'text-center',
+  right: 'text-right',
+}
+
+/** Rendu sûr d'un tableau GFM (cellules en Markdown inline, défilement horizontal si large). */
+export function MarkdownTableView({ text }: { text: string }) {
+  const table = useMemo(() => parseMarkdownTable(text), [text])
+  const alignClass = (column: number) => {
+    const align = table.align[column]
+    return align ? ALIGN_CLASS[align] : 'text-left'
+  }
+  return (
+    <div className="overflow-x-auto rounded-md border border-border">
+      <table className="w-full border-collapse">
+        <thead className="bg-surface-2">
+          <tr>
+            {table.header.map((cell, column) => (
+              <th
+                key={column}
+                scope="col"
+                className={`border-b border-border-strong px-2.5 py-1.5 font-semibold text-fg ${alignClass(column)}`}
+              >
+                <InlineMarkdownText text={cell} />
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, rowIndex) => (
+            <tr key={rowIndex} className="border-t border-border first:border-t-0">
+              {row.map((cell, column) => (
+                <td
+                  key={column}
+                  className={`px-2.5 py-1.5 align-top text-fg-2 ${alignClass(column)}`}
+                >
+                  <InlineMarkdownText text={cell} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -97,6 +150,8 @@ export function MarkdownView({
                 {block.text}
               </pre>
             )
+          case 'table':
+            return <MarkdownTableView key={block.id} text={block.text} />
           case 'divider':
             return <hr key={block.id} className="border-border" />
           case 'paragraph':

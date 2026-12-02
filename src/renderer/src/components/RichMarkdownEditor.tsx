@@ -24,6 +24,7 @@ import {
 } from '@shared/markdown-blocks'
 import { cx } from '../lib/cx'
 import { ContentLink } from './ContentLink'
+import { MarkdownTableView } from './MarkdownView'
 import { Button } from './ui/Button'
 import { SegmentedControl } from './ui/SegmentedControl'
 
@@ -61,6 +62,8 @@ function makeBlock(
       return { id, type: 'quote', text }
     case 'code':
       return { id, type: 'code', language: '', text }
+    case 'table':
+      return { id, type: 'table', text }
     case 'divider':
       return { id, type: 'divider' }
     default:
@@ -276,7 +279,7 @@ export function RichMarkdownEditor({
     index: number,
     event: KeyboardEvent<HTMLElement>,
   ) => {
-    if (block.type === 'code') return
+    if (block.type === 'code' || block.type === 'table') return
 
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
@@ -535,6 +538,50 @@ export function RichMarkdownEditor({
                     placeholder="Code ou extrait brut…"
                     className="w-full resize-y bg-transparent text-fg focus:outline-none"
                   />
+                </div>
+              )
+            }
+
+            if (block.type === 'table') {
+              return isEditing ? (
+                <div
+                  key={block.id}
+                  className="rounded-lg border border-border bg-surface-2 p-3 font-mono text-xs"
+                >
+                  <textarea
+                    ref={(el) => {
+                      inputRefs.current[block.id] = el
+                    }}
+                    aria-label="Tableau Markdown"
+                    value={block.text}
+                    autoFocus
+                    rows={Math.max(3, block.text.split('\n').length)}
+                    onChange={(event) => updateBlockText(block.id, event.target.value)}
+                    onBlur={() => setActiveId(null)}
+                    className="w-full resize-y bg-transparent text-fg focus:outline-none"
+                  />
+                </div>
+              ) : (
+                // Zone « bouton » et non <button> : le tableau peut contenir des liens cliquables.
+                <div
+                  key={block.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Modifier le tableau"
+                  onClick={(event) => {
+                    if ((event.target as HTMLElement).closest('a')) return
+                    setActiveId(block.id)
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      setActiveId(block.id)
+                    }
+                  }}
+                  className="cursor-text rounded-md px-1.5 py-0.5 text-sm"
+                >
+                  <MarkdownTableView text={block.text} />
                 </div>
               )
             }

@@ -29,4 +29,15 @@ describe('MarkdownView', () => {
     expect(screen.getByText('local')).toHaveAttribute('title', 'http://intra/page')
   })
 
+  it('affiche les tableaux Markdown sous forme de tableau', () => {
+    render(
+      <MarkdownView
+        content={['| Système | Rôle |', '|---|---|', '| Palominow | **Outil ITSM** |'].join('\n')}
+      />,
+    )
+    const table = screen.getByRole('table')
+    expect(screen.getByRole('columnheader', { name: 'Système' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Palominow' })).toBeInTheDocument()
+    expect(table.querySelector('strong')?.textContent).toBe('Outil ITSM')
+  })
 })

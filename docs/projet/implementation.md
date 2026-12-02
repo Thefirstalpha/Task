@@ -45,6 +45,7 @@ Le build `electron-vite` produit cinq points d'entrée distincts :
 - Prise de notes fluide avec bascule instantanée entre édition visuelle riche et Markdown brut (`src/renderer/src/components/RichMarkdownEditor.tsx`, `src/renderer/src/features/notes/NotesPage.tsx`).
 - Horodatage métier (`occurred_at`), participants et conversion en tâches.
 - Liens Markdown (`[libellé](url)`, `<url>`, URL nues) reconnus par `parseInlineRuns` (`src/shared/markdown-blocks.ts`) et rendus cliquables par `ContentLink` dans l'éditeur riche, la documentation et la bulle IA ; ouverture dans le navigateur système pour les seuls liens HTTPS ([ADR-016](../architecture/decisions.md)).
+- Tableaux GFM (`| … |` + ligne de délimitation, alignements `:---:`) : bloc `table` conservant le Markdown source (aller-retour sans perte), rendu en tableau HTML sûr (`MarkdownTableView`, cellules en Markdown inline) dans la documentation, les notes et la bulle IA ; en mode Riche, un clic ouvre l'édition du Markdown du tableau. Le parseur est tolérant (nombre de colonnes incohérent entre en-tête, délimitation et lignes — fréquent dans le Markdown généré par l'IA) : les cellules manquantes sont complétées plutôt que de masquer du contenu.
 
 ### Planification (Kanban & vue liste globale) & axes transverses
 
