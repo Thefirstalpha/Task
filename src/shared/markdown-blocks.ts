@@ -18,6 +18,7 @@ export type InlineRun =
   | { kind: 'text'; value: string }
   | { kind: 'bold'; value: string }
   | { kind: 'italic'; value: string }
+  | { kind: 'link'; value: string; href: string }
   | { kind: 'code'; value: string }
 
 function makeIdFactory(): () => string {
@@ -177,42 +178,69 @@ export function serializeBlocksToMarkdown(blocks: readonly MarkdownBlock[]): str
 }
 
 /**
- * Découpe une ligne en segments typés (`**gras**`, `*italique*`, `` `code` ``) pour rendu JSX sûr.
+ * Segments inline reconnus, par ordre de priorité à position égale :
+ * 1. `` `code` `` · 2-3. `[libellé](url)` / `[libellé](<url>)` (un niveau de parenthèses
+ * admis dans l'URL) · 4. `<url>` · 5. URL nue (lien automatique GFM) · 6. `**gras**` / `*italique*`.
+ */
+const INLINE_PATTERN =
+  /(`[^`]+`)|\[([^\]\n]+)\]\(<?(https?:\/\/[^\s()<>]+(?:\([^\s()<>]*\)[^\s()<>]*)*)>?\)|<(https?:\/\/[^\s<>]+)>|(https?:\/\/[^\s<>]+)|(\*\*[^*]+\*\*|\*[^*]+\*)/g
+/** Ponctuation finale exclue d'une URL nue (« voir https://exemple.fr. »). */
+const TRAILING_PUNCTUATION = /[.,;:!?'"»)]+$/
+
+function inlinePattern(): RegExp {
+  return new RegExp(INLINE_PATTERN.source, 'g')
+}
+
+/**
+ * Découpe une ligne en segments typés (`**gras**`, `*italique*`, `` `code` ``, `[lien](url)`,
+ * URL nue) pour rendu JSX sûr.
  */
 export function parseInlineRuns(text: string): InlineRun[] {
   if (!text) return []
   const runs: InlineRun[] = []
-  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g
+  const pattern = inlinePattern()
   let lastIndex = 0
   let match: RegExpExecArray | null
 
-  while ((match = pattern.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      runs.push({ kind: 'text', value: text.slice(lastIndex, match.index) })
-    }
-    const token = match[0]
-    if (token.startsWith('**') && token.endsWith('**')) {
-      runs.push({ kind: 'bold', value: token.slice(2, -2) })
-    } else if (token.startsWith('*') && token.endsWith('*')) {
-      runs.push({ kind: 'italic', value: token.slice(1, -1) })
-    } else if (token.startsWith('`') && token.endsWith('`')) {
-      runs.push({ kind: 'code', value: token.slice(1, -1) })
-    }
-    lastIndex = pattern.lastIndex
+  const pushText = (value: string) => {
+    if (!value) return
+    const previous = runs[runs.length - 1]
+    if (previous?.kind === 'text') previous.value += value
+    else runs.push({ kind: 'text', value })
   }
 
-  if (lastIndex < text.length) {
-    runs.push({ kind: 'text', value: text.slice(lastIndex) })
+  while ((match = pattern.exec(text)) !== null) {
+    pushText(text.slice(lastIndex, match.index))
+    const [token, code, label, href, angleUrl, bareUrl, emphasis] = match
+    let consumed = token
+    if (code) {
+      runs.push({ kind: 'code', value: code.slice(1, -1) })
+    } else if (label && href) {
+      runs.push({ kind: 'link', value: label, href })
+    } else if (angleUrl) {
+      runs.push({ kind: 'link', value: angleUrl, href: angleUrl })
+    } else if (bareUrl) {
+      const url = bareUrl.replace(TRAILING_PUNCTUATION, '')
+      consumed = url
+      runs.push({ kind: 'link', value: url, href: url })
+    } else if (emphasis?.startsWith('**')) {
+      runs.push({ kind: 'bold', value: emphasis.slice(2, -2) })
+    } else if (emphasis) {
+      runs.push({ kind: 'italic', value: emphasis.slice(1, -1) })
+    }
+    lastIndex = match.index + consumed.length
+    pattern.lastIndex = lastIndex
   }
+
+  pushText(text.slice(lastIndex))
   return runs
 }
 
 /** Extrait un titre propre depuis une ligne d'action / case à cocher d'une note. */
 export function plainTextFromInline(text: string): string {
-  return text
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/\*([^*]+)\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
+  return parseInlineRuns(text)
+    .map((run) => run.value)
+    .join('')
     .trim()
 }
 

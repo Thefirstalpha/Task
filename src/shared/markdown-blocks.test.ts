@@ -44,6 +44,36 @@ describe('markdown-blocks', () => {
     expect(serializeBlocksToMarkdown(blocks)).toBe(source)
   })
 
+  it('reconnaît les liens Markdown, entre chevrons et les URL nues', () => {
+    const sharepoint =
+      'https://contoso.sharepoint.com/:p:/r/teams/X/Documents%20partages/%5BDDI%5D%20-%20Roadmap.pptx?d=w56&csf=1&web=1&e=QeEMcC'
+    expect(
+      parseInlineRuns(
+        `Une roadmap est disponible dans la présentation [Roadmap 2027](${sharepoint})`,
+      ),
+    ).toEqual([
+      { kind: 'text', value: 'Une roadmap est disponible dans la présentation ' },
+      { kind: 'link', value: 'Roadmap 2027', href: sharepoint },
+    ])
+    expect(parseInlineRuns('Voir https://exemple.fr/page. Puis <https://a.fr/b>')).toEqual([
+      { kind: 'text', value: 'Voir ' },
+      { kind: 'link', value: 'https://exemple.fr/page', href: 'https://exemple.fr/page' },
+      { kind: 'text', value: '. Puis ' },
+      { kind: 'link', value: 'https://a.fr/b', href: 'https://a.fr/b' },
+    ])
+    expect(parseInlineRuns('[Wiki](https://fr.wikipedia.org/wiki/Test_(logiciel)) fin')).toEqual([
+      { kind: 'link', value: 'Wiki', href: 'https://fr.wikipedia.org/wiki/Test_(logiciel)' },
+      { kind: 'text', value: ' fin' },
+    ])
+    expect(parseInlineRuns('`[pas](https://lien.fr)`')).toEqual([
+      { kind: 'code', value: '[pas](https://lien.fr)' },
+    ])
+    expect(parseInlineRuns('[note](javascript:alert(1))')).toEqual([
+      { kind: 'text', value: '[note](javascript:alert(1))' },
+    ])
+    expect(plainTextFromInline('Lire [la spec](https://a.fr) **vite**')).toBe('Lire la spec vite')
+  })
+
   it('analyse les styles inline et extrait un texte propre pour les tâches', () => {
     expect(parseInlineRuns('Voir **urgent** avec `API` et *Paul*')).toEqual([
       { kind: 'text', value: 'Voir ' },

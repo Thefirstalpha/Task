@@ -77,3 +77,4 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 | G03 | Recherche plein texte (SQLite FTS5) sur projets, historiques, notes, tâches et sources                                      | Besoin  | M6          | ✅     |
 | G04 | Documentation structurée par projet façon OneNote (sommaire hiérarchique, éditeur Riche/Markdown, propositions IA validées) | Besoin  | M6+         | ✅     |
 | G05 | Aperçu des modifications de documentation proposées par la bulle IA (diff ligne à ligne avant validation)                   | Besoin  | M6+         | ✅     |
+| G06 | Liens Markdown cliquables (notes, documentation, bulle IA) ouverts dans le navigateur système                               | Besoin  | M6+         | ✅     |

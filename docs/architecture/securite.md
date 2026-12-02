@@ -19,6 +19,7 @@
    - Aucune utilisation d'`innerHTML`, `outerHTML` ou `dangerouslySetInnerHTML`.
    - Le HTML issu d'Outlook ou de Teams est converti/nettoyé côté main/worker (suppression scripts, styles dangereux, pixels de suivi externes) avant toute persistence ou affichage.
    - Les PDF et images sont analysés dans le processus isolé avec limites de taille.
+5. **Liens externes** : aucune navigation de la fenêtre hors des origines de l'application (`will-navigate` / `will-redirect` bloqués) ni nouvelle fenêtre (`setWindowOpenHandler` → `deny`, liste blanche `EXTERNAL_LINK_HOSTS`). Un lien de contenu Markdown (`[libellé](url)`, `<url>`, URL nue) n'est ouvert dans le navigateur système que sur **clic explicite** de l'utilisateur, via `app.openExternal`, et seulement s'il est **HTTPS sans identifiants intégrés** (`isOpenableLinkUrl`, vérifié côté renderer et côté `main`) ; l'URL complète est affichée au survol. Les autres schémas (`http:`, `file:`, `javascript:`…) restent du texte non cliquable ([ADR-016](decisions.md)).
 
 ## Chiffrement lié à la session Windows (M1)
 

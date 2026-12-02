@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { createFakeTaskApi } from '../test/fake-api'
 import { RichMarkdownEditor } from './RichMarkdownEditor'
 
 function Harness({ initial, onConvert }: { initial: string; onConvert?: (title: string) => void }) {
@@ -37,4 +38,22 @@ describe('RichMarkdownEditor', () => {
     expect(screen.getByText('Titre modifié')).toBeInTheDocument()
     expect(screen.getByText('Point A')).toBeInTheDocument()
   })
+
+  it('ouvre un lien sans passer la ligne en édition et conserve le Markdown', () => {
+    const { api } = createFakeTaskApi()
+    const openExternal = vi.fn(async () => Promise.resolve(true))
+    Object.defineProperty(window, 'task', {
+      value: { ...api, app: { ...api.app, openExternal } },
+      configurable: true,
+    })
+    const source = 'Voir [Roadmap 2027](https://contoso.sharepoint.com/r.pptx)'
+    render(<Harness initial={source} />)
+
+    fireEvent.click(screen.getByRole('link', { name: 'Roadmap 2027' }))
+    expect(openExternal).toHaveBeenCalledWith('https://contoso.sharepoint.com/r.pptx')
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getByTestId('raw').textContent).toBe(source)
+    Reflect.deleteProperty(window, 'task')
+  })
+
 })

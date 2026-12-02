@@ -7,8 +7,8 @@ import {
   aiConfigPatchSchema,
   aiProjectDocsPromptSchema,
 } from '@shared/ai/schemas'
-import { EXTERNAL_LINK_HOSTS } from '@shared/app-meta'
 import { MAX_INGESTION_BYTES } from '@shared/ingestion/model'
+import { isOpenableLinkUrl } from '@shared/links'
 import { ERROR_REPORT_LIMITS, IPC_CHANNELS, type AppInfo } from '@shared/ipc'
 import { settingsPatchSchema } from '@shared/settings-schema'
 import { WORKSPACE_METHODS, workspaceChannel } from '@shared/workspace/api'
@@ -16,7 +16,6 @@ import { WORKSPACE_INPUTS } from '@shared/workspace/schemas'
 import type { AiService } from '../ai/service'
 import type { IngestionManager } from '../ingestion/ingestion-manager'
 import { clearLogs, getRecentLogs, logger } from '../logger'
-import { isAllowedExternalUrl } from '../security/url'
 import type { SettingsStore } from '../settings/settings-store'
 import {
   installDownloadedUpdate,
@@ -88,8 +87,9 @@ export function registerIpcHandlers({
 
   handle(IPC_CHANNELS.appInstallUpdate, noInput, () => installDownloadedUpdate())
 
+  // Lien cliqué explicitement par l'utilisateur dans un contenu (note, doc, réponse IA).
   handle(IPC_CHANNELS.appOpenExternal, z.string().max(2048), async (url) => {
-    if (!isAllowedExternalUrl(url, EXTERNAL_LINK_HOSTS)) return false
+    if (!isOpenableLinkUrl(url)) return false
     await shell.openExternal(url)
     return true
   })

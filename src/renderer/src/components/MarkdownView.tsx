@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { parseInlineRuns, parseMarkdownToBlocks } from '@shared/markdown-blocks'
+import { ContentLink } from './ContentLink'
 
 /** Rendu sûr d'une ligne Markdown inline (gras, italique, code) sans HTML brut. */
 export function InlineMarkdownText({ text }: { text: string }) {
@@ -16,6 +17,9 @@ export function InlineMarkdownText({ text }: { text: string }) {
         }
         if (run.kind === 'italic') {
           return <em key={index}>{run.value}</em>
+        }
+        if (run.kind === 'link') {
+          return <ContentLink key={index} href={run.href} label={run.value} />
         }
         if (run.kind === 'code') {
           return (

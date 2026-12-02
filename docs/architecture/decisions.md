@@ -128,3 +128,13 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - Rendu `TextDiffView` en texte brut (aucun HTML interprété) : numéros de ligne, signes `+` / `−` doublant la couleur, fonds teintés par les statuts fixes `--tk-status-good` / `--tk-status-critical`, plages inchangées repliées (3 lignes de contexte).
 - **Conséquences** : l'utilisateur voit exactement ce qui sera écrit avant de cocher « Appliquer » ; le composant est réutilisable pour d'autres aperçus de modifications de texte.
 
+## ADR-016 — Liens de contenu Markdown ouverts dans le navigateur système
+
+- **Statut** : acceptée (2026-12-02).
+- **Contexte** : les liens écrits dans les notes et la documentation (ex. une présentation SharePoint `[Roadmap 2027](https://….sharepoint.com/…)`) s'affichaient en texte brut : le parseur inline ignorait la syntaxe des liens et le process `main` n'acceptait d'ouvrir que les hôtes de `EXTERNAL_LINK_HOSTS` (`github.com`), inadapté aux liens d'entreprise (SharePoint, Teams, intranet) qui ne sont pas connus à l'avance.
+- **Décision** :
+  - `parseInlineRuns` reconnaît `[libellé](url)`, `[libellé](<url>)`, `<url>` et les URL nues `http(s)` (ponctuation finale exclue) en segments `link`, rendus sans HTML brut par `ContentLink`.
+  - Un lien n'est cliquable que s'il est **HTTPS sans identifiants intégrés** (`src/shared/links.ts`) ; le clic appelle `app.openExternal`, revalidé côté `main` avec la même règle, puis `shell.openExternal`. La navigation de la fenêtre et `window.open` restent bloqués (liste blanche inchangée pour ces chemins).
+  - Dans l'éditeur riche, la ligne affichée devient une zone `role="button"` (et non `<button>`) pour pouvoir contenir des liens ; cliquer sur un lien l'ouvre sans passer la ligne en édition.
+- **Conséquences** : les liens de travail s'ouvrent dans le navigateur avec la session SSO de l'utilisateur ; l'URL cible est visible au survol avant le clic. Les liens `http:` et autres schémas restent non cliquables.
+

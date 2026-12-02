@@ -23,6 +23,7 @@ import {
   type MarkdownBlock,
 } from '@shared/markdown-blocks'
 import { cx } from '../lib/cx'
+import { ContentLink } from './ContentLink'
 import { Button } from './ui/Button'
 import { SegmentedControl } from './ui/SegmentedControl'
 
@@ -97,6 +98,8 @@ function InlineFormatted({ text, className }: { text: string; className?: string
                 {run.value}
               </code>
             )
+          case 'link':
+            return <ContentLink key={idx} href={run.href} label={run.value} />
           default:
             return <span key={idx}>{run.value}</span>
         }
@@ -601,17 +604,26 @@ export function RichMarkdownEditor({
                       )}
                     />
                   ) : (
-                    <button
-                      type="button"
+                    // Zone « bouton » et non <button> : elle peut contenir des liens cliquables.
+                    <div
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setActiveId(block.id)}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          setActiveId(block.id)
+                        }
+                      }}
                       className={cx(
-                        'block w-full text-left',
+                        'block w-full cursor-text text-left',
                         textStyle,
                         block.type === 'todo' && block.checked && 'line-through text-muted',
                       )}
                     >
                       <InlineFormatted text={block.text} />
-                    </button>
+                    </div>
                   )}
                 </div>
 
