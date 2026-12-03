@@ -31,6 +31,10 @@ vi.mock('electron', () => ({
   },
 }))
 
+vi.mock('./sharing-detector', () => ({
+  detectTeamsSharing: vi.fn(() => Promise.resolve('not-sharing' as const)),
+}))
+
 import { openTaskWindow, startTaskReminders } from './wiring'
 
 describe('startTaskReminders & openTaskWindow', () => {
