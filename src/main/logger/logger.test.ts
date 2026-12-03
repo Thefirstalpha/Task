@@ -24,15 +24,16 @@ describe('main logger', () => {
     logger.info('Info test')
     logger.warn('Warn test')
     logger.error('Error test', new Error('boom'))
-    await new Promise((r) => setTimeout(r, 40))
 
     const recent = getRecentLogs()
     expect(recent.some((e) => e.message.includes('Info test'))).toBe(true)
     expect(recent.some((e) => e.message.includes('Error test'))).toBe(true)
-    expect(readFileSync(join(dir, 'task.log'), 'utf8')).toContain('Info test')
+    await vi.waitFor(() => {
+      expect(readFileSync(join(dir, 'task.log'), 'utf8')).toContain('Info test')
+    })
 
     await clearLogs()
     expect(getRecentLogs()).toEqual([])
-    await new Promise((r) => setTimeout(r, 40))
+    await new Promise((r) => setTimeout(r, 100))
   })
 })
