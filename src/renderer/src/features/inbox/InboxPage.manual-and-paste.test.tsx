@@ -53,6 +53,7 @@ describe('InboxPage paste, filters & AI analyze', () => {
         detectClaudeHelper: async () => Promise.resolve({ found: false, command: '', baseUrl: '' }),
         testConnection: async () => Promise.resolve({ ok: true }),
         analyzeSource,
+        extractSource: async () => Promise.resolve({ ok: true as const, itemCount: 0 }),
         planChatAction: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         generateBriefing: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         proposeProjectDocs: async () => Promise.resolve({ ok: false, reason: 'disabled' }),

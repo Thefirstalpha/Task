@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type {
   AiAnalyzeOutcome,
+  AiExtractOutcome,
   AiBriefingOutcome,
   AiChatMessage,
   AiChatPageContext,
@@ -54,6 +55,8 @@ import {
 import type { ReminderCandidate } from '../reminders/reminder-rules'
 import type { AiConfigStore } from './config-store'
 import { buildProjectDocsPrompt, resolveProjectDocProposal } from './docs'
+import { buildExtractPrompt, resolveAiExtract } from './extract'
+import { buildLocalExtract } from '@shared/ai/extract'
 import {
   buildAnalysisPrompt,
   extractJsonObject,
@@ -323,6 +326,55 @@ export class AiService {
     }
   }
 
+  /**
+   * Enrichit la fiche d'extraction d'une source par l'IA (ADR-026) : type de document, éléments
+   * typés avec citation, personnes, dates, description des tableaux. Les tableaux eux-mêmes
+   * restent ceux de l'extraction locale. La fiche précédente est remplacée.
+   */
+  async extractSource(sourceId: string): Promise<AiExtractOutcome> {
+    try {
+      if (this.vault.status().state !== 'ready') throw new AiClientError('vault-unavailable')
+      const view = this.checkReady()
+      const source: SourceItemSummary = unwrap(
+        await this.vault.workspace('sourceGet', { id: sourceId }),
+      )
+      const hasText =
+        source.rawText.trim() !== '' ||
+        source.attachments.some((attachment) => attachment.extractedText.trim() !== '')
+      if (!hasText) throw new AiClientError('empty-source')
+
+      const generatedAt = new Date().toISOString()
+      const local = buildLocalExtract(source, generatedAt)
+      const prompts = buildExtractPrompt(source, local, todayIsoDate())
+      const credential = await this.resolveCredential(view)
+      const answer = await callMessages({
+        fetchImpl: this.fetchImpl,
+        onUsage: (usage) => this.recordUsage('analysis', view, usage),
+        provider: view.provider,
+        authMode: view.authMode,
+        baseUrl: view.baseUrl,
+        model: view.model,
+        credential,
+        system: prompts.system,
+        user: prompts.user,
+        maxTokens: CHAT_MAX_OUTPUT_TOKENS,
+        timeoutMs: CHAT_TIMEOUT_MS,
+        jsonMode: true,
+      })
+      const extract = resolveAiExtract(extractJsonObject(answer), local, {
+        model: view.model,
+        generatedAt,
+      })
+      if (!extract) throw new AiClientError('invalid-output')
+
+      unwrap(await this.vault.workspace('sourceExtractSave', { sourceId, extract }))
+      logger.info(`[IA] Structuration terminée (${extract.items.length} élément(s)).`)
+      return { ok: true, itemCount: extract.items.length }
+    } catch (error) {
+      return { ok: false, ...AiService.failureOf(error) }
+    }
+  }
+
   /** Génère un plan d'actions validable ou une réponse conversationnelle (bulle/panneau IA). */
   async planChatAction(
     message: string,
@@ -496,12 +548,22 @@ export class AiService {
           }
         }
         if (call.tool === 'get_source') {
-          const res = await this.vault.workspace('sourceGet', { id: call.sourceId })
+          const [res, extractRes] = await Promise.all([
+            this.vault.workspace('sourceGet', { id: call.sourceId }),
+            // La fiche structurée accompagne seulement le premier morceau.
+            call.offset === 0
+              ? this.vault.workspace('sourceExtractGet', { sourceId: call.sourceId })
+              : Promise.resolve(null),
+          ])
           return {
             tool: call.tool,
             input: { source_id: call.sourceId, offset: call.offset },
             result: res.ok
-              ? buildSourceToolResult(res.value, call.offset)
+              ? buildSourceToolResult(
+                  res.value,
+                  call.offset,
+                  extractRes?.ok ? extractRes.value : null,
+                )
               : { erreur: 'source introuvable' },
           }
         }

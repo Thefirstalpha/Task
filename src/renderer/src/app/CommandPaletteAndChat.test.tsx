@@ -54,6 +54,7 @@ describe('CommandPaletteDialog & AiChatBubble', () => {
         detectClaudeHelper: async () => Promise.resolve({ found: false, command: '', baseUrl: '' }),
         testConnection: async () => Promise.resolve({ ok: true }),
         analyzeSource: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
+        extractSource: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         planChatAction,
         generateBriefing: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         proposeProjectDocs: async () => Promise.resolve({ ok: false, reason: 'disabled' }),

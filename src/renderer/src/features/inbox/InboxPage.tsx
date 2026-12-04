@@ -33,6 +33,7 @@ import { cx } from '../../lib/cx'
 import { queryClient, useWorkspaceMutation, useWorkspaceQuery } from '../../lib/workspace'
 import { AiAnalysisPanel } from './AiReviewCard'
 import { SourceAttachmentsView } from './SourceAttachmentsView'
+import { SourceExtractView } from './SourceExtractView'
 
 type QueueFilter = SourceStatus | 'all'
 
@@ -433,6 +434,10 @@ export default function InboxPage() {
               ) : null}
 
               <SourceAttachmentsView attachments={selectedSource.attachments} />
+              <SourceExtractView
+                key={`extract-${selectedSource.id}`}
+                sourceId={selectedSource.id}
+              />
             </Card>
 
             <AiAnalysisPanel

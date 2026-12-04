@@ -42,7 +42,8 @@ describe('accès complet aux sources (recherche des pièces jointes, lecture d�
           mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           sizeBytes: 1024,
           sha256: 'f'.repeat(64),
-          extractedText: '| Domaine | Fonctionnalité |\n| IPAM | Réconciliation automatique |',
+          extractedText:
+            '| Domaine | Fonctionnalité |\n| --- | --- |\n| IPAM | Réconciliation automatique |',
           storageRef: 'f'.repeat(64),
           isImage: false,
         },
@@ -70,6 +71,48 @@ describe('accès complet aux sources (recherche des pièces jointes, lecture d�
       .prepare("SELECT count(*) AS n FROM search_index WHERE kind = 'source'")
       .get() as { n: number }
     expect(leftovers.n).toBe(0)
+  })
+
+  it('crée la fiche locale à l’import, la conserve, la remplace et la supprime avec la source', () => {
+    const sourceId = ingestBacklog()
+
+    const initial = dispatchWorkspace(db, 'sourceExtractGet', { sourceId })
+    if (!initial.ok) throw new Error('fiche attendue')
+    expect(initial.value.model).toBe('')
+    expect(initial.value.tables[0]).toMatchObject({
+      origin: 'backlog.xlsx',
+      columns: ['Domaine', 'Fonctionnalité'],
+      rows: [['IPAM', 'Réconciliation automatique']],
+    })
+    const stored = db.prepare('SELECT count(*) AS n FROM source_extract').get() as { n: number }
+    expect(stored.n).toBe(1)
+
+    const edited = { ...initial.value, docType: 'backlog' as const, editedByUser: true }
+    expect(dispatchWorkspace(db, 'sourceExtractSave', { sourceId, extract: edited }).ok).toBe(true)
+    const reloaded = dispatchWorkspace(db, 'sourceExtractGet', { sourceId })
+    expect(reloaded.ok && reloaded.value.docType).toBe('backlog')
+
+    const missing = '019abcde-0000-7000-8000-00000000ffff'
+    expect(
+      dispatchWorkspace(db, 'sourceExtractSave', { sourceId: missing, extract: edited }),
+    ).toEqual({ ok: false, error: 'not-found' })
+    expect(dispatchWorkspace(db, 'sourceExtractGet', { sourceId: missing })).toEqual({
+      ok: false,
+      error: 'not-found',
+    })
+
+    dispatchWorkspace(db, 'sourceDelete', { id: sourceId })
+    const afterDelete = db.prepare('SELECT count(*) AS n FROM source_extract').get() as {
+      n: number
+    }
+    expect(afterDelete.n).toBe(0)
+  })
+
+  it('calcule à la lecture la fiche d’une source importée avant la v12', () => {
+    const sourceId = ingestBacklog()
+    db.prepare('DELETE FROM source_extract').run()
+    const computed = dispatchWorkspace(db, 'sourceExtractGet', { sourceId })
+    expect(computed.ok && computed.value.tables).toHaveLength(1)
   })
 
   it('lit un événement par son identifiant avec le lien vers sa source', () => {

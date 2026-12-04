@@ -8,6 +8,7 @@ import type {
   DailyBriefingListItem,
   DailyBriefingSummary,
 } from '../ai/model'
+import type { SourceExtract } from '../ai/extract'
 import type {
   NoteSummary,
   ProjectDocPageSummary,
@@ -70,6 +71,8 @@ export interface WorkspaceOutputs {
   sourceAnalysisGet: AiProposal | null
   sourceAnalysisSave: null
   sourceAnalysisDelete: null
+  sourceExtractGet: SourceExtract
+  sourceExtractSave: null
   workspaceSearch: SearchResultItem[]
   briefingGet: DailyBriefingSummary | null
   briefingSave: DailyBriefingSummary
@@ -141,6 +144,8 @@ export const WORKSPACE_METHODS = [
   'sourceAnalysisGet',
   'sourceAnalysisSave',
   'sourceAnalysisDelete',
+  'sourceExtractGet',
+  'sourceExtractSave',
   'workspaceSearch',
   'briefingGet',
   'briefingSave',
@@ -183,6 +188,7 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'sourcesList',
   'sourceGet',
   'sourceAnalysisGet',
+  'sourceExtractGet',
   'workspaceSearch',
   'briefingGet',
   'briefingsList',

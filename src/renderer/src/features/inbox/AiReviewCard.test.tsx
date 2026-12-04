@@ -45,6 +45,7 @@ describe('AiAnalysisPanel', () => {
         detectClaudeHelper: async () => Promise.resolve({ found: false, command: '', baseUrl: '' }),
         testConnection: async () => Promise.resolve({ ok: true }),
         analyzeSource: async () => Promise.resolve({ ok: true, splitCount: 1 }),
+        extractSource: async () => Promise.resolve({ ok: true, itemCount: 0 }),
         planChatAction: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         generateBriefing: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         proposeProjectDocs: async () => Promise.resolve({ ok: false, reason: 'disabled' }),

@@ -53,10 +53,16 @@ export function AiAnalysisPanel({ source, projects, topics, onCommitted }: AiAna
     setBusy(true)
     setError(null)
     try {
-      const outcome = await getApi().ai.analyzeSource({ sourceId: source.id })
-      if (!outcome.ok) {
-        const base = t.ai.errors[outcome.reason]
-        setError(outcome.detail ? `${base} (${outcome.detail})` : base)
+      // Classement et structuration (fiche d'extraction) partent ensemble, en parallèle.
+      const [outcome, extraction] = await Promise.all([
+        getApi().ai.analyzeSource({ sourceId: source.id }),
+        getApi().ai.extractSource({ sourceId: source.id }),
+      ])
+      const failure = !outcome.ok ? outcome : !extraction.ok ? extraction : null
+      if (failure) {
+        const base = t.ai.errors[failure.reason]
+        const prefix = outcome.ok ? 'Structuration : ' : ''
+        setError(`${prefix}${failure.detail ? `${base} (${failure.detail})` : base}`)
       }
       await queryClient.invalidateQueries({ queryKey: ['workspace'] })
     } catch {

@@ -4,6 +4,7 @@ import { Dialog } from '../../components/ui/Dialog'
 import { useT } from '../../i18n'
 import { useWorkspaceQuery } from '../../lib/workspace'
 import { SourceAttachmentsView } from './SourceAttachmentsView'
+import { SourceExtractView } from './SourceExtractView'
 
 export function SourceDetailDialog({
   sourceId,
@@ -57,6 +58,7 @@ function SourceDetailBody({ sourceId }: { sourceId: string }) {
       ) : null}
 
       <SourceAttachmentsView attachments={source.attachments} />
+      <SourceExtractView sourceId={source.id} />
     </div>
   )
 }

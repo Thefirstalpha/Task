@@ -58,6 +58,7 @@ describe('AiSettingsCard provider & helper', () => {
         detectClaudeHelper,
         testConnection: async () => Promise.resolve({ ok: true }),
         analyzeSource: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
+        extractSource: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         planChatAction: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         generateBriefing: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         proposeProjectDocs: async () => Promise.resolve({ ok: false, reason: 'disabled' }),

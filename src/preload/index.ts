@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import type {
   AiAnalyzeOutcome,
+  AiExtractOutcome,
   AiBriefingOutcome,
   AiReformatOutcome,
   AiChatPlanOutcome,
@@ -135,6 +136,8 @@ const aiMethods: TaskApi['ai'] = {
   testConnection: () => ipcRenderer.invoke(IPC_CHANNELS.aiTestConnection) as Promise<AiTestOutcome>,
   analyzeSource: (input) =>
     ipcRenderer.invoke(IPC_CHANNELS.aiAnalyzeSource, input) as Promise<AiAnalyzeOutcome>,
+  extractSource: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.aiExtractSource, input) as Promise<AiExtractOutcome>,
   planChatAction: (input) =>
     ipcRenderer.invoke(IPC_CHANNELS.aiPlanChatAction, input) as Promise<AiChatPlanOutcome>,
   generateBriefing: (input) =>

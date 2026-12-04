@@ -6,6 +6,7 @@ import {
   aiDocProposalSchema,
   aiProposalSchema,
 } from '../ai/schemas'
+import { sourceExtractSchema } from '../ai/extract'
 import { AI_PROVIDERS, AI_USAGE_FEATURES } from '../ai/model'
 import { SOURCE_STATUSES } from '../ingestion/model'
 import { UUID_PATTERN } from '../uuid'
@@ -271,6 +272,13 @@ export const WORKSPACE_INPUTS = {
   }),
   sourceAnalysisDelete: z.strictObject({
     sourceId: idSchema,
+  }),
+  sourceExtractGet: z.strictObject({
+    sourceId: idSchema,
+  }),
+  sourceExtractSave: z.strictObject({
+    sourceId: idSchema,
+    extract: sourceExtractSchema,
   }),
   workspaceSearch: z.strictObject({
     query: z.string().trim().max(200),

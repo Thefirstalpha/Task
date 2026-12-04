@@ -1,5 +1,6 @@
 import type {
   AiAnalyzeOutcome,
+  AiExtractOutcome,
   AiBriefingOutcome,
   AiReformatOutcome,
   AiChatMessage,
@@ -51,6 +52,7 @@ export const IPC_CHANNELS = {
   aiDetectHelper: 'task:ai:detect-helper',
   aiTestConnection: 'task:ai:test-connection',
   aiAnalyzeSource: 'task:ai:analyze-source',
+  aiExtractSource: 'task:ai:extract-source',
   aiPlanChatAction: 'task:ai:plan-chat',
   aiGenerateBriefing: 'task:ai:generate-briefing',
   aiProposeProjectDocs: 'task:ai:propose-project-docs',
@@ -196,6 +198,7 @@ export interface TaskApi {
     detectClaudeHelper(): Promise<DetectedClaudeHelper>
     testConnection(): Promise<AiTestOutcome>
     analyzeSource(input: { sourceId: string }): Promise<AiAnalyzeOutcome>
+    extractSource(input: { sourceId: string }): Promise<AiExtractOutcome>
     planChatAction(input: {
       message: string
       history?: AiChatMessage[]

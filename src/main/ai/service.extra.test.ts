@@ -184,6 +184,31 @@ describe('AiService tool calls & image analysis', () => {
           },
         }
       }
+      if (method === 'sourceExtractGet') {
+        return {
+          ok: true,
+          value: {
+            docType: 'backlog',
+            summary: 'Backlog DDI 2027',
+            tables: [],
+            items: [
+              {
+                key: 'i1',
+                kind: 'feature',
+                title: 'Réconciliation IPAM',
+                details: '',
+                attributes: { domaine: 'IPAM' },
+                excerpt: 'réconciliation',
+              },
+            ],
+            entities: [],
+            dates: [],
+            model: 'm',
+            generatedAt: '2026-12-02T00:00:00Z',
+            editedByUser: false,
+          },
+        }
+      }
       if (method === 'projectEventGet') {
         return {
           ok: true,
@@ -215,6 +240,8 @@ describe('AiService tool calls & image analysis', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4)
     const calledMethods = workspace.mock.calls.map(([method]) => method)
     expect(calledMethods.filter((m) => m === 'sourceGet')).toHaveLength(2)
+    // La fiche n'accompagne que le premier morceau.
+    expect(calledMethods.filter((m) => m === 'sourceExtractGet')).toHaveLength(1)
     expect(calledMethods.filter((m) => m === 'projectEventGet')).toHaveLength(1)
     expect(calledMethods).not.toContain('workspaceSearch')
 
@@ -227,5 +254,84 @@ describe('AiService tool calls & image analysis', () => {
     expect(lastBody.max_tokens).toBe(16_000)
     expect(JSON.stringify(lastBody.messages)).toContain('Dernier tour')
     expect(JSON.stringify(lastBody.messages)).toContain('suite_offset')
+    expect(JSON.stringify(lastBody.messages)).toContain('fiche_structuree')
+    expect(JSON.stringify(lastBody.messages)).toContain('Réconciliation IPAM')
+  })
+
+  it('structure une source par l’IA et enregistre la fiche fusionnée', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      anthropicText(
+        JSON.stringify({
+          doc_type: 'backlog',
+          summary: 'Backlog DDI.',
+          items: [{ kind: 'milestone', title: 'Lot 1 en T1', excerpt: 'Lot 1 : T1 2027' }],
+          tables: [{ key: 't1', description: 'Domaines', row_kind: 'feature' }],
+        }),
+      ),
+    )
+    const saved: unknown[] = []
+    const workspace = vi.fn(async (method: string, input?: unknown) => {
+      await Promise.resolve()
+      if (method === 'sourceGet') {
+        return {
+          ok: true,
+          value: {
+            id: 's1',
+            kind: 'document',
+            title: 'Backlog',
+            senderOrAuthor: '',
+            participants: [],
+            occurredAt: '2026-12-02',
+            status: 'pending',
+            rawText: 'Lot 1 : T1 2027\n\n| Domaine |\n| --- |\n| IPAM |',
+            attachments: [],
+          },
+        }
+      }
+      if (method === 'sourceExtractSave') saved.push(input)
+      return { ok: true, value: null }
+    })
+    const svc = new AiService({
+      config: configStore,
+      vault: {
+        status: () => ({ state: 'ready' as const, encrypted: true, backend: 'dpapi' as const }),
+        workspace,
+      } as never,
+      fetchImpl: fetchMock,
+    })
+
+    expect(await svc.extractSource('s1')).toEqual({ ok: true, itemCount: 1 })
+    expect(saved).toHaveLength(1)
+    expect(saved[0]).toMatchObject({
+      sourceId: 's1',
+      extract: {
+        docType: 'backlog',
+        tables: [{ rows: [['IPAM']], rowKind: 'feature' }],
+        items: [{ kind: 'milestone', title: 'Lot 1 en T1' }],
+      },
+    })
+    const request = fetchMock.mock.calls[0]?.[1]?.body
+    if (typeof request !== 'string') throw new Error('corps de requête attendu')
+    expect((JSON.parse(request) as { max_tokens: number }).max_tokens).toBe(16_000)
+  })
+
+  it('refuse de structurer une source sans texte', async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+    const svc = new AiService({
+      config: configStore,
+      vault: {
+        status: () => ({ state: 'ready' as const, encrypted: true, backend: 'dpapi' as const }),
+        workspace: vi.fn(async () => {
+          await Promise.resolve()
+          return {
+            ok: true,
+            value: { id: 's1', rawText: ' ', attachments: [{ extractedText: '' }] },
+          }
+        }),
+      } as never,
+      fetchImpl: fetchMock,
+    })
+    expect(await svc.extractSource('s1')).toMatchObject({ ok: false, reason: 'empty-source' })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

@@ -22,6 +22,7 @@ import {
   saveProjectDocProposal,
   updateProjectDoc,
 } from './docs'
+import { getSourceExtract, saveSourceExtract } from './extract'
 import { searchWorkspace } from './search'
 import {
   createProjectEvent,
@@ -94,6 +95,8 @@ const HANDLERS: HandlerMap = {
   sourceAnalysisGet: (db, input) => getSourceAnalysis(db, input),
   sourceAnalysisSave: (db, input) => saveSourceAnalysis(db, input),
   sourceAnalysisDelete: (db, input) => deleteSourceAnalysis(db, input),
+  sourceExtractGet: (db, input) => getSourceExtract(db, input),
+  sourceExtractSave: (db, input) => saveSourceExtract(db, input),
   workspaceSearch: (db, input) => searchWorkspace(db, input),
   briefingGet: (db, input) => getDailyBriefing(db, input),
   briefingSave: (db, input) => saveDailyBriefing(db, input),

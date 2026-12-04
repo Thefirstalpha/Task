@@ -84,6 +84,10 @@ export type AiTestOutcome = { ok: true } | { ok: false; reason: AiFailureReason;
 export type AiAnalyzeOutcome =
   { ok: true; splitCount: number } | { ok: false; reason: AiFailureReason; detail?: string }
 
+/** Structuration IA d'une source (fiche d'extraction enrichie, ADR-026). */
+export type AiExtractOutcome =
+  { ok: true; itemCount: number } | { ok: false; reason: AiFailureReason; detail?: string }
+
 export type AiSplitTarget =
   | { kind: 'project'; projectId: string }
   | { kind: 'new_project'; name: string; description: string; aliases: string[] }

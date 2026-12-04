@@ -63,6 +63,7 @@ Le build `electron-vite` produit cinq points d'entrée distincts :
 
 - Glisser-déposer global et collage universel (`Ctrl+V`) : e-mails Outlook (`.msg`, `.eml`), texte brut/riche, HTML assaini, `.docx`, `.txt`, `.md`, `.pdf`, images avec conservation locale des pièces jointes (`src/main/ingestion/`, `src/ingestion/`).
 - Déduplication des sources déjà ingérées et classement manuel complet à tout moment (`src/renderer/src/features/inbox/`).
+- **Fiche structurée de chaque source** (`source_extract`, `SourceExtractView.tsx`) : créée dès l'import sans IA (tableaux du corps et des pièces jointes avec leur titre de section, auteur, participants, date — `buildLocalExtract`, `src/shared/ai/extract.ts`), enrichie par l'IA (`AiService.extractSource`, `src/main/ai/extract.ts`) avec le type de document, des éléments typés cités (fonctionnalités, décisions, jalons, risques…), personnes, dates et la description des tableaux, sans que le modèle recopie les lignes. « Analyser avec l'IA » lance classement et structuration en parallèle ; « Structurer avec l'IA » est disponible aussi sur une source déjà classée et dans la fenêtre « Source brute archivée ». La fiche est corrigeable (type, titre, détails, retrait d'un élément) et transmise à l'agent avec `get_source` — [ADR-026](../architecture/decisions.md).
 
 ### Moteur IA & bulle conversationnelle
 

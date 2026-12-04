@@ -1,3 +1,4 @@
+import { buildLocalExtract } from '@shared/ai/extract'
 import type { SourceKind } from '@shared/ingestion/model'
 import { uuidv7 } from '@shared/uuid'
 import { PALETTE } from '@shared/workspace/palette'
@@ -8,6 +9,7 @@ import type {
 } from '@shared/workspace/model'
 import type { WorkspaceInputs } from '@shared/workspace/schemas'
 import type { Db } from '../db/connection'
+import { insertSourceExtract } from './extract'
 import {
   fail,
   mapSqliteError,
@@ -181,6 +183,9 @@ export function createIngestedSource(
         now,
       )
     }
+
+    // Structuration systématique (ADR-025) : la fiche locale existe dès l'import, sans IA.
+    insertSourceExtract(db, id, buildLocalExtract(input, now))
   }).immediate()
 
   return { sourceId: id, duplicateOfId: existing ? existing.id : null }

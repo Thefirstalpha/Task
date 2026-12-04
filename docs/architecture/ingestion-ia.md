@@ -28,6 +28,10 @@ flowchart TD
 - **Images / captures d'écran** : collage direct depuis le presse-papiers (`Ctrl+V` d'une capture Teams ou schéma de tableau blanc) ou dépôt `.png` / `.jpg` — copie locale conservée et transmise à un modèle multimodal si supporté ou annotée manuellement (OCR local possible en complément).
 - **Repli manuel complet** : à tout moment (si aucun modèle n'est joignable ou si le sujet est trop spécifique), l'utilisateur peut choisir manuellement le projet cible, créer un projet, créer une note ou ajouter des tâches depuis l'aperçu de la source.
 
+### Fiche d'extraction structurée
+
+Chaque source reçoit dès l'import une **fiche structurée** locale (tableaux en lignes et colonnes, auteur, participants, date), sans appel IA. Lors de l'analyse, ou sur le bouton « Structurer avec l'IA », un second appel l'enrichit : type de document, résumé, éléments typés (fonctionnalité, exigence, décision, action, jalon, risque, question, fait) avec propriétés et citation exacte, personnes et systèmes, dates, description des tableaux. Le modèle ne recopie pas les lignes des tableaux, qui restent celles extraites localement. La fiche est conservée après validation, corrigeable par l'utilisateur et lisible par l'agent de la bulle ([ADR-026](decisions.md)).
+
 ## 2. Capacités clés de l'analyse IA (M5)
 
 Lors de l'analyse d'une source, le process `main` fournit au modèle un contexte compact (liste des projets actifs avec leurs alias + liste synthétique des tâches ouvertes pertinentes) et attend une sortie JSON validée par `zod` :

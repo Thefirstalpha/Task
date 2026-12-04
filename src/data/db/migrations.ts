@@ -10,6 +10,7 @@ import { SCHEMA_V8 } from './schema-v8'
 import { SCHEMA_V9 } from './schema-v9'
 import { SCHEMA_V10 } from './schema-v10'
 import { SCHEMA_V11 } from './schema-v11'
+import { SCHEMA_V12 } from './schema-v12'
 
 export interface Migration {
   version: number
@@ -42,6 +43,7 @@ export const MIGRATIONS: readonly Migration[] = [
     name: 'recherche plein texte étendue au texte des pièces jointes',
     up: SCHEMA_V11,
   },
+  { version: 12, name: 'fiche d’extraction structurée des sources', up: SCHEMA_V12 },
 ]
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0
