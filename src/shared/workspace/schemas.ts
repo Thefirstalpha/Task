@@ -208,6 +208,9 @@ export const WORKSPACE_INPUTS = {
     eventType: z.enum(EVENT_TYPES).optional(),
     topicId: idSchema.optional(),
   }),
+  projectEventGet: z.strictObject({
+    id: idSchema,
+  }),
   projectEventCreate: z.strictObject({
     projectId: idSchema,
     sourceId: idSchema.nullable().optional(),

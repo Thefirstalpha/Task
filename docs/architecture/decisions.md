@@ -213,3 +213,26 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - Une réponse vide, mal formée, ou plus de trois fois plus courte que la note (troncature probable) est refusée.
   - Journalisé dans la consommation IA sous le libellé « Reformatage de notes » (migration v10).
 - **Conséquences** : la note d'origine reste sous contrôle de l'utilisateur, avec une annulation simple (« Rejeter »). Le modèle ne voit que le texte de la note et les métadonnées du projet.
+
+## ADR-024 — Accès de l'assistant aux sources complètes (lecture par morceaux, plusieurs tours d'outils)
+
+- **Statut** : acceptée (2026-12-04).
+- **Contexte** : à la demande « génère la documentation des fonctionnalités d'après le backlog », la bulle IA ne voyait que le résumé de l'événement issu de l'ingestion : contenu coupé à 600 caractères, sans identifiant ni lien vers la source. Aucun outil ne lisait une source, la recherche ne renvoyait que des extraits d'une vingtaine de mots, le texte des pièces jointes n'était pas indexé, un seul tour d'outils était permis et la réponse plafonnait à 4096 tokens.
+- **Décision** :
+  - Deux outils en lecture seule : `get_source` (corps puis texte extrait de chaque pièce jointe, par morceaux de 30 000 caractères avec `suite_offset` pour lire la suite) et `get_event` (contenu complet d'un événement et son `source_id`, méthode `projectEventGet`). Les identifiants sont validés au format UUIDv7 côté `main`.
+  - Le contexte du projet actif expose `id` et `source_id` des événements. Tout aperçu coupé (événements, notes, pages de documentation) porte `"tronque": true`. Le prompt impose de lire la source avant toute synthèse ou documentation fondée sur un document.
+  - Jusqu'à 3 tours d'outils (3 appels par tour). Les résultats s'accumulent, un appel identique n'est pas rejoué, et le dernier tour impose une réponse sans outil.
+  - Les `<` des résultats d'outils sont échappés (`<`) : un document ingéré ne peut pas refermer la balise `<resultats_outils>`. Le prompt rappelle que ces contenus sont des données non fiables.
+  - Réponse de la bulle portée à 16 000 tokens, délai à 180 s.
+  - Migration v11 : l'entrée `source` de l'index FTS5 agrège le texte des pièces jointes et se reconstruit à chaque ajout, modification ou suppression de pièce jointe.
+- **Conséquences** : l'assistant peut fonder une analyse sur le document d'origine. Le volume transmis au fournisseur augmente quand il lit une source (au plus 9 morceaux de 30 000 caractères par demande), mais uniquement pour une demande de l'utilisateur dans la bulle et pour des données déjà locales. Aucune écriture n'est ajoutée : les opérations restent soumises à validation.
+
+## ADR-025 — Ingestion intelligente : structuration systématique, propagation au choix, propriétés typées libres
+
+- **Statut** : acceptée (2026-12-04), implémentation à venir (lots 2 à 4).
+- **Contexte** : une source ajoutée produit aujourd'hui un résumé, un événement et des tâches. La donnée structurée qu'elle contient (tableau de fonctionnalités, jalons, décisions) est perdue à la validation, et rien d'autre dans le projet n'est mis à jour. L'application doit refléter l'espace de travail mental de l'utilisateur : une source a un sens dans le projet.
+- **Décision** :
+  - **Structuration systématique** : toute source ajoutée reçoit une fiche d'extraction structurée, conservée après validation, chaque élément pointant vers son extrait d'origine. Cette étape n'est jamais facultative.
+  - **Propagation au choix, à la validation** : deux boutons. « Valider » (bouton principal, en couleur) applique le classement et déclenche les post-actions : propositions de mise à jour de la documentation, des tâches et du projet, toujours relues avant application. « Valider sans post-action » (bouton secondaire, grisé) applique seulement le classement.
+  - **Métadonnées** : propriétés typées (texte, nombre, date, personne, statut, liste…) mais libres, sans configuration préalable : une propriété se crée en la saisissant. Elles sont visibles et éditables par l'utilisateur, ou cachées (produites par l'IA : provenance, confiance, type de document), et toutes accessibles à l'agent IA.
+- **Conséquences** : la validation rapide sans IA supplémentaire reste possible. Le modèle de données gagnera une table d'extraction par source et une table de propriétés commune aux entités (voir le modèle de données lors de l'implémentation).

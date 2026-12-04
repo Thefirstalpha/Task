@@ -53,6 +53,20 @@ function toSummary(row: EventRow, topicIds: string[]): ProjectEventSummary {
   }
 }
 
+export function getProjectEvent(
+  db: Db,
+  { id }: WorkspaceInputs['projectEventGet'],
+): WorkspaceResult<ProjectEventSummary> {
+  const row = db.prepare('SELECT * FROM project_event WHERE id = ?').get(id) as EventRow | undefined
+  if (!row) return fail('not-found')
+  const topicIds = (
+    db.prepare('SELECT topic_id FROM project_event_transverse WHERE event_id = ?').all(id) as {
+      topic_id: string
+    }[]
+  ).map((link) => link.topic_id)
+  return ok(toSummary(row, topicIds))
+}
+
 export function listProjectEvents(
   db: Db,
   { projectId, eventType, topicId }: WorkspaceInputs['projectEventsList'],

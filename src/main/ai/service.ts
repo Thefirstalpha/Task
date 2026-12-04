@@ -30,6 +30,8 @@ import type { VaultManager } from '../vault/vault-manager'
 import {
   buildChatActionPrompt,
   buildDailyBriefingPrompt,
+  buildSourceToolResult,
+  MAX_CHAT_TOOL_ROUNDS,
   parseChatModelOutput,
   parseChatToolCalls,
   resolveDailyBriefing,
@@ -73,6 +75,10 @@ interface AiServiceDependencies {
 }
 
 const MAX_IMAGES_PER_ANALYSIS = 4
+/** Réponse de la bulle IA : assez pour une page de documentation complète en JSON. */
+const CHAT_MAX_OUTPUT_TOKENS = 16_000
+/** Une réponse longue prend plus que les 90 s par défaut du client. */
+const CHAT_TIMEOUT_MS = 180_000
 const IMAGE_ANALYSIS_HINT =
   'Les images jointes sont des captures de documents, souvent des tableaux. Lis-les, reproduis leur texte et leurs tableaux dans le contenu, puis analyse-les comme le reste de la source.'
 
@@ -367,24 +373,36 @@ export class AiService {
         activeProjectDetail,
         globalDocsSummary,
       )
-      let answer = await callMessages({
-        fetchImpl: this.fetchImpl,
-        onUsage: (usage) => this.recordUsage('chat', view, usage),
-        provider: view.provider,
-        authMode: view.authMode,
-        baseUrl: view.baseUrl,
-        model: view.model,
-        credential,
-        system: prompts.system,
-        user: prompts.user,
-        maxTokens: 4096,
-        jsonMode: true,
-      })
+      const ask = (system: string, user: string) =>
+        callMessages({
+          fetchImpl: this.fetchImpl,
+          onUsage: (usage) => this.recordUsage('chat', view, usage),
+          provider: view.provider,
+          authMode: view.authMode,
+          baseUrl: view.baseUrl,
+          model: view.model,
+          credential,
+          system,
+          user,
+          // Une documentation complète rédigée d'après une source dépasse largement 4096 tokens.
+          maxTokens: CHAT_MAX_OUTPUT_TOKENS,
+          timeoutMs: CHAT_TIMEOUT_MS,
+          jsonMode: true,
+        })
+      let answer = await ask(prompts.system, prompts.user)
 
-      const toolCalls = parseChatToolCalls(answer, context)
-      if (toolCalls.length > 0) {
-        logger.info(`[IA] Exécution de ${toolCalls.length} outil(s) assistant…`)
-        const toolResults = await this.runChatTools(toolCalls, knownDocPageIds)
+      // Tours d'outils en lecture seule : les résultats s'accumulent, un appel identique
+      // n'est jamais rejoué, et le dernier tour impose une réponse sans nouvel outil.
+      const toolResults: AiChatToolResult[] = []
+      const doneCalls = new Set<string>()
+      for (let round = 1; round <= MAX_CHAT_TOOL_ROUNDS; round++) {
+        const toolCalls = parseChatToolCalls(answer, context).filter(
+          (call) => !doneCalls.has(JSON.stringify(call)),
+        )
+        if (toolCalls.length === 0) break
+        for (const call of toolCalls) doneCalls.add(JSON.stringify(call))
+        logger.info(`[IA] Tour d'outils ${round} : ${toolCalls.length} outil(s) assistant…`)
+        toolResults.push(...(await this.runChatTools(toolCalls, knownDocPageIds)))
         const followUp = buildChatActionPrompt(
           message,
           context,
@@ -393,20 +411,9 @@ export class AiService {
           activeProjectDetail,
           globalDocsSummary,
           toolResults,
+          { finalToolRound: round === MAX_CHAT_TOOL_ROUNDS },
         )
-        answer = await callMessages({
-          fetchImpl: this.fetchImpl,
-          onUsage: (usage) => this.recordUsage('chat', view, usage),
-          provider: view.provider,
-          authMode: view.authMode,
-          baseUrl: view.baseUrl,
-          model: view.model,
-          credential,
-          system: followUp.system,
-          user: followUp.user,
-          maxTokens: 4096,
-          jsonMode: true,
-        })
+        answer = await ask(followUp.system, followUp.user)
       }
 
       const meta = {
@@ -449,6 +456,8 @@ export class AiService {
       })),
       recentEvents: eventsRes.ok
         ? eventsRes.value.map((e) => ({
+            id: e.id,
+            sourceId: e.sourceId,
             occurredAt: e.occurredAt,
             eventType: e.eventType,
             title: e.title,
@@ -484,6 +493,35 @@ export class AiService {
             tool: call.tool,
             input: { project_id: call.projectId },
             result: detail,
+          }
+        }
+        if (call.tool === 'get_source') {
+          const res = await this.vault.workspace('sourceGet', { id: call.sourceId })
+          return {
+            tool: call.tool,
+            input: { source_id: call.sourceId, offset: call.offset },
+            result: res.ok
+              ? buildSourceToolResult(res.value, call.offset)
+              : { erreur: 'source introuvable' },
+          }
+        }
+        if (call.tool === 'get_event') {
+          const res = await this.vault.workspace('projectEventGet', { id: call.eventId })
+          return {
+            tool: call.tool,
+            input: { event_id: call.eventId },
+            result: res.ok
+              ? {
+                  id: res.value.id,
+                  projet_id: res.value.projectId,
+                  source_id: res.value.sourceId,
+                  type: res.value.eventType,
+                  date: res.value.occurredAt,
+                  titre: res.value.title,
+                  contenu: res.value.content,
+                  acteurs: res.value.actors,
+                }
+              : { erreur: 'événement introuvable' },
           }
         }
         if (call.tool === 'search_workspace') {

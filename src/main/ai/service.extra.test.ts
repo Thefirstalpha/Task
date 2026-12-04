@@ -138,4 +138,94 @@ describe('AiService tool calls & image analysis', () => {
     const imgRes = await svc.analyzeSource('s-img')
     expect(imgRes).toEqual({ ok: true, splitCount: 1 })
   })
+
+  it('lit une source en plusieurs tours d’outils puis impose une réponse finale', async () => {
+    const S1 = '019abcde-0000-7000-8000-000000000010'
+    const E1 = '019abcde-0000-7000-8000-000000000011'
+    const ask = (body: unknown) => anthropicText(JSON.stringify(body))
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(ask({ tool_calls: [{ tool: 'get_source', source_id: S1 }] }))
+      .mockResolvedValueOnce(
+        ask({ tool_calls: [{ tool: 'get_source', source_id: S1, offset: 30_000 }] }),
+      )
+      .mockResolvedValueOnce(
+        // L'appel déjà fait est ignoré, seul get_event est exécuté.
+        ask({
+          tool_calls: [
+            { tool: 'get_source', source_id: S1, offset: 30_000 },
+            { tool: 'get_event', event_id: E1 },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        ask({
+          summary: 'Documentation du backlog prête.',
+          tool_calls: [{ tool: 'search_workspace', query: 'encore' }],
+          operations: [],
+        }),
+      )
+
+    const workspace = vi.fn(async (method: string) => {
+      await Promise.resolve()
+      if (method === 'sourceGet') {
+        return {
+          ok: true,
+          value: {
+            id: S1,
+            kind: 'document',
+            title: 'Backlog DDI',
+            senderOrAuthor: '',
+            participants: [],
+            occurredAt: '2026-12-02',
+            status: 'processed',
+            rawText: 'IPAM '.repeat(9_000),
+            attachments: [],
+          },
+        }
+      }
+      if (method === 'projectEventGet') {
+        return {
+          ok: true,
+          value: {
+            id: E1,
+            projectId: 'p1',
+            sourceId: S1,
+            eventType: 'update',
+            occurredAt: '2026-12-02',
+            title: 'Backlog',
+            content: 'Résumé',
+            actors: [],
+          },
+        }
+      }
+      return { ok: true, value: [] }
+    })
+    const svc = new AiService({
+      config: configStore,
+      vault: {
+        status: () => ({ state: 'ready' as const, encrypted: true, backend: 'dpapi' as const }),
+        workspace,
+      } as never,
+      fetchImpl: fetchMock,
+    })
+
+    const res = await svc.planChatAction('Documente le backlog DDI')
+    expect(res.ok && res.plan.summary).toBe('Documentation du backlog prête.')
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    const calledMethods = workspace.mock.calls.map(([method]) => method)
+    expect(calledMethods.filter((m) => m === 'sourceGet')).toHaveLength(2)
+    expect(calledMethods.filter((m) => m === 'projectEventGet')).toHaveLength(1)
+    expect(calledMethods).not.toContain('workspaceSearch')
+
+    const lastRequestBody = fetchMock.mock.calls[3]?.[1]?.body
+    if (typeof lastRequestBody !== 'string') throw new Error('corps de requête attendu')
+    const lastBody = JSON.parse(lastRequestBody) as {
+      max_tokens: number
+      messages: Array<{ content: unknown }>
+    }
+    expect(lastBody.max_tokens).toBe(16_000)
+    expect(JSON.stringify(lastBody.messages)).toContain('Dernier tour')
+    expect(JSON.stringify(lastBody.messages)).toContain('suite_offset')
+  })
 })

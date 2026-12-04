@@ -63,7 +63,7 @@ Accessible depuis n'importe quel écran (bouton discret ou raccourci clavier), l
 
 Fonctionnement sûr (modèle « plan d'actions validable ») :
 
-1. L'IA reçoit la demande + l'index des projets et tâches ouvertes.
+1. L'IA reçoit la demande + l'index des projets et tâches ouvertes. Si elle a besoin de plus, elle appelle des outils en lecture seule (jusqu'à 3 tours) : détails d'un projet, recherche, notes autonomes, événement complet (`get_event`) et **source d'origine complète** (`get_source`, texte et pièces jointes lus par morceaux). Un événement issu d'une ingestion n'est qu'un résumé : pour toute analyse fondée sur un document, l'assistant lit la source ([ADR-024](decisions.md)).
 2. Elle ne modifie **jamais** la base directement : elle retourne une liste structurée d'opérations proposées (`add_project_event`, `complete_task`, `create_task`, `update_task`, `create_note`).
 3. La bulle affiche un **récapitulatif visuel des modifications proposées** (quel projet sera mis à jour, quelle tâche sera clôturée).
 4. L'utilisateur clique sur **Appliquer** (ou ajuste/annule).

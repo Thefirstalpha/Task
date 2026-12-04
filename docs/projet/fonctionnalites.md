@@ -28,22 +28,24 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 
 ## C. Projets, transverses & historique
 
-| ID  | Fonctionnalité                                                                                        | Origine | Jalon cible | Statut |
-| --- | ----------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
-| C01 | Gestion des projets : création, alias/mots-clés (aide au classement IA), statut, couleur              | Besoin  | M1          | ✅     |
-| C02 | Axes / étiquettes transverses multi-projets (ex. « Sécurité ») + tâches/notes autonomes sans projet   | Besoin  | M1          | ✅     |
-| C03 | Historique chronologique unifié par projet : événements validés + notes de réunion + tâches finies    | Besoin  | M2          | ✅     |
-| C04 | Filtrage de l'historique par type (mail, Teams, réunion, note, tâche achevée), date ou axe transverse | Besoin  | M2          | ✅     |
-| C05 | Vues transverses : consulter toutes les tâches/notes hors projet ou filtrées par un axe transverse    | Besoin  | M2 / M3     | ✅     |
-| C06 | Remontée directe vers la source d'origine (texte, métadonnées, pièce jointe) depuis l'historique      | Besoin  | M2 / M4     | ✅     |
+| ID  | Fonctionnalité                                                                                                                                                                          | Origine | Jalon cible | Statut |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
+| C01 | Gestion des projets : création, alias/mots-clés (aide au classement IA), statut, couleur                                                                                                | Besoin  | M1          | ✅     |
+| C02 | Axes / étiquettes transverses multi-projets (ex. « Sécurité ») + tâches/notes autonomes sans projet                                                                                     | Besoin  | M1          | ✅     |
+| C03 | Historique chronologique unifié par projet : événements validés + notes de réunion + tâches finies                                                                                      | Besoin  | M2          | ✅     |
+| C04 | Filtrage de l'historique par type (mail, Teams, réunion, note, tâche achevée), date ou axe transverse                                                                                   | Besoin  | M2          | ✅     |
+| C05 | Vues transverses : consulter toutes les tâches/notes hors projet ou filtrées par un axe transverse                                                                                      | Besoin  | M2 / M3     | ✅     |
+| C06 | Remontée directe vers la source d'origine (texte, métadonnées, pièce jointe) depuis l'historique                                                                                        | Besoin  | M2 / M4     | ✅     |
+| C07 | Propriétés typées libres (texte, nombre, date, personne, statut…) sans configuration préalable, visibles ou cachées, accessibles à l’agent IA — [ADR-025](../architecture/decisions.md) | Besoin  | M6+         | ⬜     |
 
 ## D. Notes & comptes-rendus de réunion
 
-| ID  | Fonctionnalité                                                                                   | Origine | Jalon cible | Statut |
-| --- | ------------------------------------------------------------------------------------------------ | ------- | ----------- | ------ |
-| D01 | Éditeur de notes visuel fluide (type OneNote/Notion) avec bascule facile vers/depuis le Markdown | Besoin  | M2          | ✅     |
-| D02 | Horodatage métier (date de la réunion) et participants / interlocuteurs                          | Besoin  | M2          | ✅     |
-| D03 | Conversion de lignes/cases de note en tâches et extraction IA des actions attendues de moi       | Besoin  | M2 / M5     | ✅     |
+| ID  | Fonctionnalité                                                                                                                                              | Origine | Jalon cible | Statut |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
+| D01 | Éditeur de notes visuel fluide (type OneNote/Notion) avec bascule facile vers/depuis le Markdown                                                            | Besoin  | M2          | ✅     |
+| D02 | Horodatage métier (date de la réunion) et participants / interlocuteurs                                                                                     | Besoin  | M2          | ✅     |
+| D03 | Conversion de lignes/cases de note en tâches et extraction IA des actions attendues de moi                                                                  | Besoin  | M2 / M5     | ✅     |
+| D04 | Markdown dans les faits consignés de l’historique (réunion orale, décision, échange Teams…) : saisie Riche ↔ Markdown et rendu Markdown dans la chronologie | Besoin  | M6+         | ⬜     |
 
 ## E. Planification & tâches (façon Teams / Planner)
 
@@ -56,35 +58,39 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 
 ## F. Ingestion universelle & moteur IA
 
-| ID  | Fonctionnalité                                                                                                                                      | Origine     | Jalon cible | Statut |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ----------- | ------ |
-| F01 | Glisser-déposer Outlook Windows (`.msg`, `.eml`, drop direct) et collage universel (`Ctrl+V`)                                                       | Besoin      | M4          | ✅     |
-| F02 | Support multi-formats au collage/dépôt : texte brut/riche, documents (`.docx`, `.txt`, `.md`), PDF, images (avec copie locale conservée)            | Besoin      | M4          | ✅     |
-| F03 | Saisie / classement **manuel complet** si détection impossible ou si l'utilisateur préfère trier lui-même                                           | Besoin      | M4          | ✅     |
-| F04 | Menu de configuration IA : sélection fournisseur + auth par **token/clé API** OU **`apiKeyHelper` PowerShell** (`settings.json` ou commande saisie) | Besoin      | M5          | ✅     |
-| F05 | Découpage IA multi-sujets (split), match projet existant / proposition nouveau projet / transverse                                                  | Besoin      | M5          | ✅     |
-| F06 | Détection IA des **actions attendues de moi** → proposition d'ajout dans les tâches à faire                                                         | Besoin      | M5          | ✅     |
-| F07 | Rapprochement des **e-mails de réponse** : mise à jour de l'historique projet + clôture de tâches liées                                             | Besoin      | M5          | ✅     |
-| F08 | **File de validation humaine obligatoire** avant toute création/modification proposée par l'IA                                                      | Besoin      | M5          | ✅     |
-| F09 | Déduplication des sources déjà ingérées                                                                                                             | Proposition | M4          | ✅     |
+| ID  | Fonctionnalité                                                                                                                                                                                                                      | Origine     | Jalon cible | Statut |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ----------- | ------ |
+| F01 | Glisser-déposer Outlook Windows (`.msg`, `.eml`, drop direct) et collage universel (`Ctrl+V`)                                                                                                                                       | Besoin      | M4          | ✅     |
+| F02 | Support multi-formats au collage/dépôt : texte brut/riche, documents (`.docx`, `.txt`, `.md`), PDF, images (avec copie locale conservée)                                                                                            | Besoin      | M4          | ✅     |
+| F03 | Saisie / classement **manuel complet** si détection impossible ou si l'utilisateur préfère trier lui-même                                                                                                                           | Besoin      | M4          | ✅     |
+| F04 | Menu de configuration IA : sélection fournisseur + auth par **token/clé API** OU **`apiKeyHelper` PowerShell** (`settings.json` ou commande saisie)                                                                                 | Besoin      | M5          | ✅     |
+| F05 | Découpage IA multi-sujets (split), match projet existant / proposition nouveau projet / transverse                                                                                                                                  | Besoin      | M5          | ✅     |
+| F06 | Détection IA des **actions attendues de moi** → proposition d'ajout dans les tâches à faire                                                                                                                                         | Besoin      | M5          | ✅     |
+| F07 | Rapprochement des **e-mails de réponse** : mise à jour de l'historique projet + clôture de tâches liées                                                                                                                             | Besoin      | M5          | ✅     |
+| F08 | **File de validation humaine obligatoire** avant toute création/modification proposée par l'IA                                                                                                                                      | Besoin      | M5          | ✅     |
+| F09 | Déduplication des sources déjà ingérées                                                                                                                                                                                             | Proposition | M4          | ✅     |
+| F10 | Fiche d’extraction structurée systématique pour toute source (type de document, tableaux, éléments typés, personnes, dates), conservée et reliée aux extraits d’origine — [ADR-025](../architecture/decisions.md)                   | Besoin      | M6+         | ⬜     |
+| F11 | Validation en deux boutons : « Valider » déclenche les post-actions (documentation, tâches, projet, proposées puis relues), « Valider sans post-action » applique seulement le classement — [ADR-025](../architecture/decisions.md) | Besoin      | M6+         | ⬜     |
 
 ## G. Assistant quotidien, bulle IA & recherche
 
-| ID  | Fonctionnalité                                                                                                                                                                              | Origine | Jalon cible | Statut |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
-| G01 | **Bulle / chat IA** pour automatiser des actions (ex. clôturer une tâche + noter l'avancement du projet) après confirmation                                                                 | Besoin  | M5 / M6     | ✅     |
-| G02 | **Briefing / résumé quotidien IA** : tâches du jour, échéances, points d'attention et relances                                                                                              | Besoin  | M6          | ✅     |
-| G03 | Recherche plein texte (SQLite FTS5) sur projets, historiques, notes, tâches et sources                                                                                                      | Besoin  | M6          | ✅     |
-| G04 | Documentation structurée par projet façon OneNote (sommaire hiérarchique, éditeur Riche/Markdown, propositions IA validées)                                                                 | Besoin  | M6+         | ✅     |
-| G05 | Aperçu des modifications de documentation proposées par la bulle IA (diff ligne à ligne avant validation)                                                                                   | Besoin  | M6+         | ✅     |
-| G06 | Liens Markdown cliquables (notes, documentation, bulle IA) ouverts dans le navigateur système                                                                                               | Besoin  | M6+         | ✅     |
-| G07 | Trace persistante dans le fil de la bulle IA des actions validées (opérations appliquées, bilan, actions non retenues)                                                                      | Besoin  | M6+         | ✅     |
-| G08 | Historique consultable des versions des pages de documentation (auteur utilisateur/IA, diff avec la version précédente)                                                                     | Besoin  | M6+         | ✅     |
-| G09 | Rendu des tableaux Markdown (GFM) dans la documentation, les notes et la bulle IA, édition en Markdown depuis le mode Riche                                                                 | Besoin  | M6+         | ✅     |
-| G10 | Briefing du jour généré automatiquement à l'ouverture (une fois par jour), briefings précédents consultables                                                                                | Besoin  | M6+         | ✅     |
-| G11 | Suivi local de la consommation IA : tokens et coût estimé (aujourd'hui, mois, total ; par fonctionnalité et modèle)                                                                         | Besoin  | M6+         | ✅     |
-| G12 | Heure limite optionnelle sur les tâches (« avant midi »), retard à l'heure près, propositions IA et saisie d'ingestion                                                                      | Besoin  | M6+         | ✅     |
-| G13 | Rappels horaires sur les tâches à finir vite : choix IA parmi des candidats filtrés par règles locales, silence pendant un partage Teams                                                    | Besoin  | M6+         | 🟡     |
-| G14 | Tableaux Excel : copier-coller converti en tableau Markdown (colonnes conservées), import des `.xlsx` (une section par feuille) et des `.csv`                                               | Besoin  | M6+         | ✅     |
-| G15 | Analyse des images par l’IA (captures de tableaux) : transmission explicite, désactivée par défaut                                                                                          | Besoin  | M6+         | 🟡     |
-| G16 | Reformatage d’une note ou d’un fait consigné par l’IA avec le contexte du projet (titre, alias, documentation, tâches ouvertes) : proposition relue en diff, jamais enregistrée directement | Besoin  | M6+         | ✅     |
+| ID  | Fonctionnalité                                                                                                                                                                                                                          | Origine | Jalon cible | Statut |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
+| G01 | **Bulle / chat IA** pour automatiser des actions (ex. clôturer une tâche + noter l'avancement du projet) après confirmation                                                                                                             | Besoin  | M5 / M6     | ✅     |
+| G02 | **Briefing / résumé quotidien IA** : tâches du jour, échéances, points d'attention et relances                                                                                                                                          | Besoin  | M6          | ✅     |
+| G03 | Recherche plein texte (SQLite FTS5) sur projets, historiques, notes, tâches et sources                                                                                                                                                  | Besoin  | M6          | ✅     |
+| G04 | Documentation structurée par projet façon OneNote (sommaire hiérarchique, éditeur Riche/Markdown, propositions IA validées)                                                                                                             | Besoin  | M6+         | ✅     |
+| G05 | Aperçu des modifications de documentation proposées par la bulle IA (diff ligne à ligne avant validation)                                                                                                                               | Besoin  | M6+         | ✅     |
+| G06 | Liens Markdown cliquables (notes, documentation, bulle IA) ouverts dans le navigateur système                                                                                                                                           | Besoin  | M6+         | ✅     |
+| G07 | Trace persistante dans le fil de la bulle IA des actions validées (opérations appliquées, bilan, actions non retenues)                                                                                                                  | Besoin  | M6+         | ✅     |
+| G08 | Historique consultable des versions des pages de documentation (auteur utilisateur/IA, diff avec la version précédente)                                                                                                                 | Besoin  | M6+         | ✅     |
+| G09 | Rendu des tableaux Markdown (GFM) dans la documentation, les notes et la bulle IA, édition en Markdown depuis le mode Riche                                                                                                             | Besoin  | M6+         | ✅     |
+| G10 | Briefing du jour généré automatiquement à l'ouverture (une fois par jour), briefings précédents consultables                                                                                                                            | Besoin  | M6+         | ✅     |
+| G11 | Suivi local de la consommation IA : tokens et coût estimé (aujourd'hui, mois, total ; par fonctionnalité et modèle)                                                                                                                     | Besoin  | M6+         | ✅     |
+| G12 | Heure limite optionnelle sur les tâches (« avant midi »), retard à l'heure près, propositions IA et saisie d'ingestion                                                                                                                  | Besoin  | M6+         | ✅     |
+| G13 | Rappels horaires sur les tâches à finir vite : choix IA parmi des candidats filtrés par règles locales, silence pendant un partage Teams                                                                                                | Besoin  | M6+         | 🟡     |
+| G14 | Tableaux Excel : copier-coller converti en tableau Markdown (colonnes conservées), import des `.xlsx` (une section par feuille) et des `.csv`                                                                                           | Besoin  | M6+         | ✅     |
+| G15 | Analyse des images par l’IA (captures de tableaux) : transmission explicite, désactivée par défaut                                                                                                                                      | Besoin  | M6+         | 🟡     |
+| G16 | Reformatage d’une note ou d’un fait consigné par l’IA avec le contexte du projet (titre, alias, documentation, tâches ouvertes) : proposition relue en diff, jamais enregistrée directement                                             | Besoin  | M6+         | ✅     |
+| G17 | Accès de la bulle IA aux sources complètes : lecture par morceaux d’une source et de ses pièces jointes, d’un événement, plusieurs tours d’outils, recherche dans le texte des pièces jointes — [ADR-024](../architecture/decisions.md) | Besoin  | M6+         | ✅     |
+| G18 | Historique des conversations IA (reprendre ou consulter une discussion passée de la bulle)                                                                                                                                              | Besoin  | M6+         | ⬜     |

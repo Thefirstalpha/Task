@@ -51,6 +51,7 @@ export interface WorkspaceOutputs {
   noteUpdate: null
   noteDelete: null
   projectEventsList: ProjectEventSummary[]
+  projectEventGet: ProjectEventSummary
   projectEventCreate: { id: string }
   projectEventUpdate: null
   projectEventDelete: null
@@ -127,6 +128,7 @@ export const WORKSPACE_METHODS = [
   'noteUpdate',
   'noteDelete',
   'projectEventsList',
+  'projectEventGet',
   'projectEventCreate',
   'projectEventUpdate',
   'projectEventDelete',
@@ -176,6 +178,7 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'notesList',
   'noteGet',
   'projectEventsList',
+  'projectEventGet',
   'projectTimeline',
   'sourcesList',
   'sourceGet',

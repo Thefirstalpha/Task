@@ -26,6 +26,7 @@ import { searchWorkspace } from './search'
 import {
   createProjectEvent,
   deleteProjectEvent,
+  getProjectEvent,
   getProjectTimeline,
   listProjectEvents,
   updateProjectEvent,
@@ -80,6 +81,7 @@ const HANDLERS: HandlerMap = {
   noteUpdate: (db, input) => updateNote(db, input),
   noteDelete: (db, input) => deleteNote(db, input),
   projectEventsList: (db, input) => listProjectEvents(db, input),
+  projectEventGet: (db, input) => getProjectEvent(db, input),
   projectEventCreate: (db, input) => createProjectEvent(db, input),
   projectEventUpdate: (db, input) => updateProjectEvent(db, input),
   projectEventDelete: (db, input) => deleteProjectEvent(db, input),
