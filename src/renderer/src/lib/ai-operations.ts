@@ -1,4 +1,5 @@
 import type { AiChatOperation } from '@shared/ai/model'
+import { describeRepeat, formatLocalDateTimeFr } from '@shared/scheduled-reminders'
 
 const PRIORITY_LABELS: Record<string, string> = {
   low: 'basse',
@@ -35,6 +36,7 @@ export function describeAiOperation(
   op: AiChatOperation,
   projectNames: ReadonlyMap<string, string>,
   taskNames: ReadonlyMap<string, string>,
+  reminderNames: ReadonlyMap<string, string> = new Map(),
 ): string {
   switch (op.kind) {
     case 'add_project_event':
@@ -51,5 +53,12 @@ export function describeAiOperation(
       return `Mettre à jour la doc : « ${op.title} »`
     case 'update_task':
       return `Modifier la tâche « ${taskNames.get(op.taskId) ?? op.taskId} » : ${describeTaskChanges(op)}`
+    case 'create_reminder': {
+      const about = op.taskId ? ` (tâche « ${taskNames.get(op.taskId) ?? 'liée'} »)` : ''
+      const until = op.untilAt ? `, jusqu'au ${formatLocalDateTimeFr(op.untilAt)}` : ''
+      return `Programmer un rappel « ${op.title} »${about} : le ${formatLocalDateTimeFr(op.at)}, ${describeRepeat(op.repeat, op.intervalMinutes)}${until}`
+    }
+    case 'delete_reminder':
+      return `Supprimer le rappel « ${reminderNames.get(op.reminderId) ?? op.reminderId} »`
   }
 }

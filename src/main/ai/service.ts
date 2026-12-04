@@ -59,6 +59,7 @@ import { buildProjectDocsPrompt, resolveProjectDocProposal } from './docs'
 import { buildExtractPrompt, resolveAiExtract } from './extract'
 import { buildImpactPrompt, IMPACT_MAX_PROJECTS, resolveImpactPlan } from './impact'
 import { buildLocalExtract } from '@shared/ai/extract'
+import { localDateTimeOf } from '@shared/scheduled-reminders'
 import {
   buildAnalysisPrompt,
   extractJsonObject,
@@ -469,6 +470,18 @@ export class AiService {
       if (this.vault.status().state !== 'ready') throw new AiClientError('vault-unavailable')
       const view = this.checkReady()
       const context = await this.buildContext()
+      // Rappels programmés (ADR-029) : heure locale et rappels actifs pour « rappelle-moi… ».
+      context.nowTime = localDateTimeOf(new Date()).slice(11)
+      const remindersRes = await this.vault.workspace('scheduledRemindersList', {})
+      context.reminders = remindersRes.ok
+        ? remindersRes.value.slice(0, 50).map((reminder) => ({
+            id: reminder.id,
+            title: reminder.title,
+            nextAt: reminder.nextAt,
+            repeat: reminder.repeat,
+            intervalMinutes: reminder.intervalMinutes,
+          }))
+        : []
       let activeProjectDetail: ActiveProjectChatDetail | null = null
       let globalDocsSummary: Array<{
         projectId: string

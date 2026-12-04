@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { isValidIsoDate, isValidIsoTime } from '../dates'
 import { EVENT_TYPES, TASK_PRIORITIES } from '../workspace/model'
+import {
+  isValidLocalDateTime,
+  REMINDER_INTERVAL_LIMITS,
+  REMINDER_REPEATS,
+} from '../scheduled-reminders'
 import { UUID_PATTERN } from '../uuid'
 import {
   AI_AUTH_MODES,
@@ -139,6 +144,28 @@ export const aiChatOperationSchema = z.discriminatedUnion('kind', [
     })
     // Une heure n'a de sens qu'avec une date fournie dans la même opération.
     .refine((op) => op.dueTime == null || typeof op.dueDate === 'string'),
+  z
+    .strictObject({
+      kind: z.literal('create_reminder'),
+      title: z.string().trim().min(1).max(200),
+      message: z.string().max(2_000),
+      at: z.string().refine(isValidLocalDateTime),
+      repeat: z.enum(REMINDER_REPEATS),
+      intervalMinutes: z
+        .number()
+        .int()
+        .min(REMINDER_INTERVAL_LIMITS.min)
+        .max(REMINDER_INTERVAL_LIMITS.max)
+        .nullable(),
+      untilAt: z.string().refine(isValidLocalDateTime).nullable(),
+      taskId: idSchema.nullable(),
+      projectId: idSchema.nullable(),
+    })
+    .refine((op) => op.repeat !== 'interval' || op.intervalMinutes !== null),
+  z.strictObject({
+    kind: z.literal('delete_reminder'),
+    reminderId: idSchema,
+  }),
 ])
 
 /** Proposition de post-actions d'une source (ADR-028), enregistrée jusqu'à application ou rejet. */

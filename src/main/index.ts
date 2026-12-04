@@ -21,7 +21,13 @@ import { applyThemePreference, resolvedTheme, syncWindowChrome } from './theme'
 import { initAutoUpdater } from './updater/auto-updater'
 import { electronSecureStorage } from './vault/secure-storage'
 import type { ReminderScheduler } from './reminders/scheduler'
-import { startTaskReminders, openTaskWindow } from './reminders/wiring'
+import type { ScheduledReminderRunner } from './reminders/scheduled'
+import {
+  focusAppWindow,
+  openTaskWindow,
+  startScheduledReminders,
+  startTaskReminders,
+} from './reminders/wiring'
 import { VaultManager } from './vault/vault-manager'
 import { createMainWindow } from './window'
 import { readInitialBounds, trackWindowState } from './window-state/track'
@@ -99,11 +105,13 @@ async function start(): Promise<void> {
   const parserHost = new IngestionParserHost()
   let stopping = false
   let reminders: ReminderScheduler | null = null
+  let scheduledReminders: ScheduledReminderRunner | null = null
   app.on('will-quit', (event) => {
     if (stopping) return
     stopping = true
     event.preventDefault()
     reminders?.stop()
+    scheduledReminders?.stop()
     Promise.allSettled([dataService.stop(), parserHost.stop()])
       .catch((error: unknown) => logger.error('Arrêt des services en arrière-plan', error))
       .finally(() => app.exit(0))
@@ -151,6 +159,11 @@ async function start(): Promise<void> {
     ai,
     settings,
     openTask: (taskId) => openTaskWindow(taskId, IPC_CHANNELS.remindersOpenTask),
+  })
+  scheduledReminders = startScheduledReminders({
+    vault,
+    openTask: (taskId) => openTaskWindow(taskId, IPC_CHANNELS.remindersOpenTask),
+    focusApp: focusAppWindow,
   })
 
   settings.onChange((next) => {

@@ -10,6 +10,11 @@ import {
 import { sourceExtractSchema } from '../ai/extract'
 import { AI_PROVIDERS, AI_USAGE_FEATURES } from '../ai/model'
 import { SOURCE_STATUSES } from '../ingestion/model'
+import {
+  isValidLocalDateTime,
+  REMINDER_INTERVAL_LIMITS,
+  REMINDER_REPEATS,
+} from '../scheduled-reminders'
 import { UUID_PATTERN } from '../uuid'
 import { EVENT_TYPES, PROJECT_STATUSES, TASK_COLUMN_STATUSES, TASK_PRIORITIES } from './model'
 
@@ -19,6 +24,14 @@ const isoDateSchema = z.string().refine(isValidIsoDate, 'Date ISO attendue (AAAA
 const isoTimeSchema = z.string().refine(isValidIsoTime, 'Heure attendue (HH:MM)')
 const shortText = (max: number) => z.string().trim().min(1).max(max)
 const optionalText = (max: number) => z.string().trim().max(max)
+const localDateTimeSchema = z
+  .string()
+  .refine(isValidLocalDateTime, 'Date-heure locale attendue (AAAA-MM-JJTHH:MM)')
+const intervalSchema = z
+  .number()
+  .int()
+  .min(REMINDER_INTERVAL_LIMITS.min)
+  .max(REMINDER_INTERVAL_LIMITS.max)
 const stringList = (maxItems: number, maxLen: number) =>
   z.array(z.string().trim().min(1).max(maxLen)).max(maxItems)
 
@@ -308,6 +321,38 @@ export const WORKSPACE_INPUTS = {
         }),
       )
       .max(30),
+  }),
+  scheduledRemindersList: z.strictObject({
+    includeInactive: z.boolean().optional(),
+  }),
+  scheduledReminderCreate: z
+    .strictObject({
+      title: shortText(200),
+      message: optionalText(2_000).optional(),
+      taskId: idSchema.nullable().optional(),
+      projectId: idSchema.nullable().optional(),
+      at: localDateTimeSchema,
+      repeat: z.enum(REMINDER_REPEATS),
+      intervalMinutes: intervalSchema.nullable().optional(),
+      untilAt: localDateTimeSchema.nullable().optional(),
+    })
+    .refine((input) => input.repeat !== 'interval' || typeof input.intervalMinutes === 'number'),
+  scheduledReminderUpdate: z.strictObject({
+    id: idSchema,
+    title: shortText(200).optional(),
+    message: optionalText(2_000).optional(),
+    at: localDateTimeSchema.optional(),
+    repeat: z.enum(REMINDER_REPEATS).optional(),
+    intervalMinutes: intervalSchema.nullable().optional(),
+    untilAt: localDateTimeSchema.nullable().optional(),
+    active: z.boolean().optional(),
+  }),
+  scheduledReminderDelete: z.strictObject({
+    id: idSchema,
+  }),
+  scheduledRemindersFire: z.strictObject({
+    ids: z.array(idSchema).min(1).max(50),
+    now: localDateTimeSchema,
   }),
   briefingsList: z.strictObject({
     limit: z.number().int().min(1).max(366).optional(),

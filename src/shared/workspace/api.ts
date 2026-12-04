@@ -10,6 +10,7 @@ import type {
   DailyBriefingSummary,
 } from '../ai/model'
 import type { SourceExtract } from '../ai/extract'
+import type { ScheduledReminder } from '../scheduled-reminders'
 import type {
   NoteSummary,
   ProjectDocPageSummary,
@@ -93,7 +94,14 @@ export interface WorkspaceOutputs {
     createdDocPageIds: string[]
     updatedDocPageIds: string[]
     updatedTaskIds: string[]
+    createdReminderIds: string[]
+    deletedReminderIds: string[]
   }
+  scheduledRemindersList: ScheduledReminder[]
+  scheduledReminderCreate: { id: string }
+  scheduledReminderUpdate: null
+  scheduledReminderDelete: null
+  scheduledRemindersFire: { advanced: number; finished: number }
   sourceImpactGet: AiChatPlan | null
   sourceImpactSave: null
   sourceImpactDelete: null
@@ -166,6 +174,11 @@ export const WORKSPACE_METHODS = [
   'aiChatApply',
   'sourceImpactGet',
   'sourceImpactSave',
+  'scheduledRemindersList',
+  'scheduledReminderCreate',
+  'scheduledReminderUpdate',
+  'scheduledReminderDelete',
+  'scheduledRemindersFire',
   'sourceImpactDelete',
   'projectDocsList',
   'projectDocGet',
@@ -207,6 +220,7 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'taskRemindersList',
   'aiUsageSummary',
   'sourceImpactGet',
+  'scheduledRemindersList',
   'projectDocsList',
   'projectDocGet',
   'projectDocRevisionsList',

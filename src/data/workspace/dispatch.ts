@@ -24,6 +24,13 @@ import {
 } from './docs'
 import { getSourceExtract, saveSourceExtract } from './extract'
 import { deleteSourceImpact, getSourceImpact, saveSourceImpact } from './impact'
+import {
+  createScheduledReminder,
+  deleteScheduledReminder,
+  fireScheduledReminders,
+  listScheduledReminders,
+  updateScheduledReminder,
+} from './scheduled-reminders'
 import { searchWorkspace } from './search'
 import {
   createProjectEvent,
@@ -111,6 +118,11 @@ const HANDLERS: HandlerMap = {
   aiUsagePurge: (db, input) => purgeAiUsage(db, input),
   aiChatApply: (db, input) => applyAiChatOperations(db, input),
   sourceImpactGet: (db, input) => getSourceImpact(db, input),
+  scheduledRemindersList: (db, input) => listScheduledReminders(db, input),
+  scheduledReminderCreate: (db, input) => createScheduledReminder(db, input),
+  scheduledReminderUpdate: (db, input) => updateScheduledReminder(db, input),
+  scheduledReminderDelete: (db, input) => deleteScheduledReminder(db, input),
+  scheduledRemindersFire: (db, input) => fireScheduledReminders(db, input),
   sourceImpactSave: (db, input) => saveSourceImpact(db, input),
   sourceImpactDelete: (db, input) => deleteSourceImpact(db, input),
   projectDocsList: (db, input) => listProjectDocs(db, input),

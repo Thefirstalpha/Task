@@ -21,6 +21,7 @@ import { useT } from '../../i18n'
 import { useAiConfig } from '../../lib/ai'
 import { getApi } from '../../lib/api'
 import { queryClient, useWorkspaceMutation, useWorkspaceQuery } from '../../lib/workspace'
+import { ScheduledRemindersCard } from './ScheduledRemindersCard'
 
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
@@ -258,6 +259,8 @@ export default function CockpitPage() {
           </p>
         )}
       </Card>
+
+      <ScheduledRemindersCard />
     </>
   )
 }

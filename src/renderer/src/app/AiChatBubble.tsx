@@ -90,6 +90,7 @@ export default function AiChatBubble() {
     { enabled: open },
   )
   const tasksQuery = useWorkspaceQuery('tasksList', { includeDone: false }, { enabled: open })
+  const remindersQuery = useWorkspaceQuery('scheduledRemindersList', {}, { enabled: open })
   const applyPlan = useWorkspaceMutation('aiChatApply')
 
   const projectNames = useMemo(
@@ -99,6 +100,16 @@ export default function AiChatBubble() {
   const taskNames = useMemo(
     () => new Map((tasksQuery.data ?? []).map((task) => [task.id, task.title])),
     [tasksQuery.data],
+  )
+  const reminderNames = useMemo(
+    () =>
+      new Map(
+        (Array.isArray(remindersQuery.data) ? remindersQuery.data : []).map((reminder) => [
+          reminder.id,
+          reminder.title,
+        ]),
+      ),
+    [remindersQuery.data],
   )
 
   const pageContext = useMemo<AiChatPageContext>(() => {
@@ -237,13 +248,20 @@ export default function AiChatBubble() {
     setPlan(null)
     const docChanges = result.createdDocPageIds.length + result.updatedDocPageIds.length
     const docSuffix = docChanges > 0 ? `, ${docChanges} page(s) de doc` : ''
+    const reminderChanges = result.createdReminderIds.length + result.deletedReminderIds.length
+    const reminderSuffix =
+      reminderChanges > 0
+        ? `, ${result.createdReminderIds.length} rappel(s) programmé(s), ${result.deletedReminderIds.length} supprimé(s)`
+        : ''
     setMessages((prev) => [
       ...prev,
       {
         role: 'applied',
-        operations: selected.map((op) => describeAiOperation(op, projectNames, taskNames)),
+        operations: selected.map((op) =>
+          describeAiOperation(op, projectNames, taskNames, reminderNames),
+        ),
         skipped: plan.operations.length - selected.length,
-        summary: `${result.eventIds.length} fait(s), ${result.completedTaskIds.length} tâche(s) terminée(s), ${result.createdTaskIds.length} créée(s), ${result.noteIds.length} note(s)${docSuffix}`,
+        summary: `${result.eventIds.length} fait(s), ${result.completedTaskIds.length} tâche(s) terminée(s), ${result.createdTaskIds.length} créée(s), ${result.noteIds.length} note(s)${docSuffix}${reminderSuffix}`,
       },
     ])
   }
@@ -438,7 +456,7 @@ export default function AiChatBubble() {
                   {plan.operations.map((op, index) => (
                     <li key={index} className="flex items-start gap-2 text-xs text-fg-2">
                       <input
-                        aria-label={describeAiOperation(op, projectNames, taskNames)}
+                        aria-label={describeAiOperation(op, projectNames, taskNames, reminderNames)}
                         type="checkbox"
                         checked={checked[index] ?? true}
                         onChange={(e) =>
@@ -449,7 +467,9 @@ export default function AiChatBubble() {
                         className="mt-0.5 accent-pink"
                       />
                       <div className="grid min-w-0 flex-1 gap-1">
-                        <span>{describeAiOperation(op, projectNames, taskNames)}</span>
+                        <span>
+                          {describeAiOperation(op, projectNames, taskNames, reminderNames)}
+                        </span>
                         {op.kind === 'update_doc_page' ? <DocUpdatePreview op={op} /> : null}
                       </div>
                     </li>

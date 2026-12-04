@@ -84,6 +84,7 @@ function makeVault(overrides: Record<string, unknown> = {}) {
       value: { pendingInboxCount: 1, activeProjectCount: 1, openTaskCount: 1 },
     }),
     workspaceSearch: () => ({ ok: true, value: [] }),
+    scheduledRemindersList: () => ({ ok: true, value: [] }),
     aiUsageRecord: () => ({ ok: true, value: null }),
     sourceGet: () => ({
       ok: true,

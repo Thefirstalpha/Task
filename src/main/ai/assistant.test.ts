@@ -341,4 +341,68 @@ describe('assistant IA (bulle & briefing)', () => {
     expect(prompt.user).toContain('Dernier tour')
     expect(prompt.system).toContain('get_source')
   })
+
+  it('valide les rappels proposés : futur, intervalle borné, références et suppression connue', () => {
+    const R1 = '019abcde-0000-7000-8000-000000000030'
+    const withTime: AnalysisContext = {
+      ...context,
+      nowTime: '14:10',
+      reminders: [
+        {
+          id: R1,
+          title: 'Point',
+          nextAt: '2026-11-26T09:00',
+          repeat: 'daily',
+          intervalMinutes: null,
+        },
+      ],
+    }
+    const reminder = (overrides: Record<string, unknown>) => ({
+      kind: 'create_reminder',
+      title: 'Relancer Paul',
+      message: '',
+      at: '2026-11-25T15:00',
+      repeat: 'none',
+      ...overrides,
+    })
+    const plan = resolveChatPlan(
+      {
+        summary: 'Rappels',
+        operations: [
+          reminder({ task_id: T1 }),
+          reminder({ at: '2026-11-25T09:00' }),
+          reminder({ at: '2026-11-25T09:00', repeat: 'interval', interval_minutes: 120 }),
+          reminder({ repeat: 'interval', interval_minutes: 2 }),
+          reminder({ at: '2026-11-25 15:00' }),
+          reminder({ task_id: '019abcde-0000-7000-8000-00000000ffff', project_id: P1 }),
+          { kind: 'delete_reminder', reminder_id: R1 },
+          { kind: 'delete_reminder', reminder_id: '019abcde-0000-7000-8000-00000000eeee' },
+        ],
+      },
+      withTime,
+      { model: 'm', generatedAt: '2026-11-25T14:10:00.000Z' },
+    )
+    expect(plan?.operations).toEqual([
+      {
+        kind: 'create_reminder',
+        title: 'Relancer Paul',
+        message: '',
+        at: '2026-11-25T15:00',
+        repeat: 'none',
+        intervalMinutes: null,
+        untilAt: null,
+        taskId: T1,
+        projectId: null,
+      },
+      // Répétition partie dans le passé : reprise à l'occurrence suivante (15 h).
+      expect.objectContaining({ at: '2026-11-25T15:00', repeat: 'interval', intervalMinutes: 120 }),
+      expect.objectContaining({ taskId: null, projectId: P1 }),
+      { kind: 'delete_reminder', reminderId: R1 },
+    ])
+
+    const prompt = buildChatActionPrompt('Rappelle-moi à 15 h', withTime)
+    expect(prompt.user).toContain('heure locale : 14:10')
+    expect(prompt.user).toContain(`"id":"${R1}"`)
+    expect(prompt.system).toContain('create_reminder')
+  })
 })

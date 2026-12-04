@@ -1,3 +1,4 @@
+import type { ReminderRepeat } from '../scheduled-reminders'
 import type { EventType, TaskColumnStatus, TaskPriority } from '../workspace/model'
 
 export const AI_PROVIDERS = ['anthropic', 'google'] as const
@@ -175,6 +176,22 @@ export type AiChatOperation =
       /** `null` efface l'échéance (et l'heure). */
       dueDate?: string | null
       dueTime?: string | null
+    }
+  | {
+      /** Rappel programmé (ADR-029) à une date-heure locale, éventuellement répété. */
+      kind: 'create_reminder'
+      title: string
+      message: string
+      at: string
+      repeat: ReminderRepeat
+      intervalMinutes: number | null
+      untilAt: string | null
+      taskId: string | null
+      projectId: string | null
+    }
+  | {
+      kind: 'delete_reminder'
+      reminderId: string
     }
 
 /** Statuts qu'une opération `update_task` peut fixer. */

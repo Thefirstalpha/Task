@@ -139,6 +139,9 @@ export function resolveImpactPlan(
   const operations = plan.operations.filter(
     (op) =>
       op.kind !== 'add_project_event' &&
+      // Les rappels restent une demande explicite de l'utilisateur (bulle ou cockpit).
+      op.kind !== 'create_reminder' &&
+      op.kind !== 'delete_reminder' &&
       // Les notes et tâches créées doivent viser un projet étudié.
       !((op.kind === 'create_task' || op.kind === 'create_note') && op.projectId === null),
   )

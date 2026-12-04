@@ -14,6 +14,16 @@ export interface AnalysisSource {
 
 export interface AnalysisContext {
   today: string
+  /** Heure locale `HH:MM` au moment de la demande (rappels « dans 2 h », « à 15 h »). */
+  nowTime?: string
+  /** Rappels programmés actifs, connus de la bulle IA pour les lister ou les supprimer. */
+  reminders?: Array<{
+    id: string
+    title: string
+    nextAt: string
+    repeat: string
+    intervalMinutes: number | null
+  }>
   projects: { id: string; name: string; code: string; aliases: string[]; description: string }[]
   openTasks: {
     id: string

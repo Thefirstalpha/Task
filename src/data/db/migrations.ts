@@ -12,6 +12,7 @@ import { SCHEMA_V10 } from './schema-v10'
 import { SCHEMA_V11 } from './schema-v11'
 import { SCHEMA_V12 } from './schema-v12'
 import { SCHEMA_V13 } from './schema-v13'
+import { SCHEMA_V14 } from './schema-v14'
 
 export interface Migration {
   version: number
@@ -46,6 +47,7 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   { version: 12, name: 'fiche d’extraction structurée des sources', up: SCHEMA_V12 },
   { version: 13, name: 'post-actions proposées après validation d’une source', up: SCHEMA_V13 },
+  { version: 14, name: 'rappels programmés à heure précise ou répétés', up: SCHEMA_V14 },
 ]
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0
