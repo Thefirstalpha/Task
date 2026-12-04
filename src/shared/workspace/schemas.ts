@@ -212,6 +212,9 @@ export const WORKSPACE_INPUTS = {
   projectEventGet: z.strictObject({
     id: idSchema,
   }),
+  sourceEventsList: z.strictObject({
+    sourceId: idSchema,
+  }),
   projectEventCreate: z.strictObject({
     projectId: idSchema,
     sourceId: idSchema.nullable().optional(),

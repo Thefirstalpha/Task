@@ -3,6 +3,7 @@ import type {
   EventType,
   ProjectEventSummary,
   ProjectTimelineEntry,
+  SourceLinkedEvent,
   WorkspaceResult,
 } from '@shared/workspace/model'
 import type { WorkspaceInputs } from '@shared/workspace/schemas'
@@ -65,6 +66,40 @@ export function getProjectEvent(
     }[]
   ).map((link) => link.topic_id)
   return ok(toSummary(row, topicIds))
+}
+
+/** Événements d'historique créés à partir d'une source, tous projets confondus (plus ancien d'abord). */
+export function listSourceEvents(
+  db: Db,
+  { sourceId }: WorkspaceInputs['sourceEventsList'],
+): WorkspaceResult<SourceLinkedEvent[]> {
+  const rows = db
+    .prepare(
+      `SELECT e.id, e.project_id, p.name AS project_name, e.event_type, e.occurred_at, e.title, e.content
+       FROM project_event e INNER JOIN project p ON p.id = e.project_id
+       WHERE e.source_id = ?
+       ORDER BY e.created_at ASC`,
+    )
+    .all(sourceId) as Array<{
+    id: string
+    project_id: string
+    project_name: string
+    event_type: EventType
+    occurred_at: string
+    title: string
+    content: string
+  }>
+  return ok(
+    rows.map((row) => ({
+      id: row.id,
+      projectId: row.project_id,
+      projectName: row.project_name,
+      eventType: row.event_type,
+      occurredAt: row.occurred_at,
+      title: row.title,
+      content: row.content,
+    })),
+  )
 }
 
 export function listProjectEvents(

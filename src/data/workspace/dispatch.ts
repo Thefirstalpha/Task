@@ -30,6 +30,7 @@ import {
   getProjectEvent,
   getProjectTimeline,
   listProjectEvents,
+  listSourceEvents,
   updateProjectEvent,
 } from './events'
 import { createNote, deleteNote, getNote, listNotes, updateNote } from './notes'
@@ -83,6 +84,7 @@ const HANDLERS: HandlerMap = {
   noteDelete: (db, input) => deleteNote(db, input),
   projectEventsList: (db, input) => listProjectEvents(db, input),
   projectEventGet: (db, input) => getProjectEvent(db, input),
+  sourceEventsList: (db, input) => listSourceEvents(db, input),
   projectEventCreate: (db, input) => createProjectEvent(db, input),
   projectEventUpdate: (db, input) => updateProjectEvent(db, input),
   projectEventDelete: (db, input) => deleteProjectEvent(db, input),

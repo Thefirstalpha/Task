@@ -18,6 +18,7 @@ import type {
   ProjectTimelineEntry,
   SearchResultItem,
   SourceItemSummary,
+  SourceLinkedEvent,
   TaskReminderState,
   TaskSummary,
   TransverseCrossView,
@@ -53,6 +54,7 @@ export interface WorkspaceOutputs {
   noteDelete: null
   projectEventsList: ProjectEventSummary[]
   projectEventGet: ProjectEventSummary
+  sourceEventsList: SourceLinkedEvent[]
   projectEventCreate: { id: string }
   projectEventUpdate: null
   projectEventDelete: null
@@ -132,6 +134,7 @@ export const WORKSPACE_METHODS = [
   'noteDelete',
   'projectEventsList',
   'projectEventGet',
+  'sourceEventsList',
   'projectEventCreate',
   'projectEventUpdate',
   'projectEventDelete',
@@ -184,6 +187,7 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'noteGet',
   'projectEventsList',
   'projectEventGet',
+  'sourceEventsList',
   'projectTimeline',
   'sourcesList',
   'sourceGet',

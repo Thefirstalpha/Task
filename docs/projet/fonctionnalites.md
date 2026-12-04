@@ -71,6 +71,7 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 | F09 | Déduplication des sources déjà ingérées                                                                                                                                                                                                                    | Proposition | M4          | ✅     |
 | F10 | Fiche d’extraction structurée systématique pour toute source (type de document, tableaux, éléments typés, personnes, dates), conservée et reliée aux extraits d’origine — [ADR-025](../architecture/decisions.md), [ADR-026](../architecture/decisions.md) | Besoin      | M6+         | ✅     |
 | F11 | Validation en deux boutons : « Valider » déclenche les post-actions (documentation, tâches, projet, proposées puis relues), « Valider sans post-action » applique seulement le classement — [ADR-025](../architecture/decisions.md)                        | Besoin      | M6+         | ⬜     |
+| F12 | Relance manuelle de l’analyse d’une source déjà classée (depuis la boîte d’ingestion ou un événement de l’historique), avec rappel de ce qui en est déjà issu et propositions limitées à ce qui manque — [ADR-027](../architecture/decisions.md)           | Besoin      | M6+         | ✅     |
 
 ## G. Assistant quotidien, bulle IA & recherche
 

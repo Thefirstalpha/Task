@@ -57,6 +57,17 @@ export interface ProjectEventSummary {
   updatedAt: string
 }
 
+/** Élément d'historique déjà issu d'une source (signalé avant de la réanalyser). */
+export interface SourceLinkedEvent {
+  id: string
+  projectId: string
+  projectName: string
+  eventType: EventType
+  occurredAt: string
+  title: string
+  content: string
+}
+
 export interface NoteSummary {
   id: string
   /** Null pour les notes autonomes / transverses sans projet. */

@@ -1,3 +1,5 @@
+import { RotateCcw } from 'lucide-react'
+import { Link } from 'wouter'
 import { formatIsoDateFr } from '@shared/dates'
 import { Badge } from '../../components/ui/Badge'
 import { Dialog } from '../../components/ui/Dialog'
@@ -49,6 +51,14 @@ function SourceDetailBody({ sourceId }: { sourceId: string }) {
         {source.participants.length > 0 ? (
           <p className="mt-1 text-xs text-muted">Participants : {source.participants.join(', ')}</p>
         ) : null}
+        <Link
+          href={`/inbox?id=${source.id}`}
+          className="tk-btn tk-btn--secondary mt-2 inline-flex"
+          title="Ouvre la source dans la boîte d’ingestion pour relancer l’analyse IA ou la classer à nouveau."
+        >
+          <RotateCcw size={14} aria-hidden />
+          Relancer l’analyse
+        </Link>
       </div>
 
       {source.rawText ? (

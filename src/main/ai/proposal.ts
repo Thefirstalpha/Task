@@ -54,15 +54,25 @@ Règles :
 - Préfère un projet existant de la liste (utilise ses alias et son code) ; propose "new_project" seulement si aucun ne convient ; utilise "transverse" pour une action ou une information qui ne relève d'aucun projet.
 - "tasks" : uniquement des actions attendues de l'utilisateur lui-même (demandes explicites ou implicites qui lui sont adressées). N'invente rien.
 - "close_task_ids" : uniquement des tâches de la liste dont la source montre clairement qu'elles sont terminées ou résolues (ex. e-mail de réponse). Sinon tableau vide.
-- Les identifiants de projets et de tâches doivent provenir exactement de la liste fournie.`
+- Les identifiants de projets et de tâches doivent provenir exactement de la liste fournie.
+- Si <deja_enregistre> est présent, la source a déjà été classée : ces éléments d'historique en sont issus. Ne les repropose pas à l'identique ; propose uniquement ce qui manque ou a changé (informations non consignées, tâches oubliées, tâches à clore). Si rien ne manque, renvoie un seul split qui l'explique dans "summary", sans tâche.`
 
 function neutralize(text: string): string {
-  return text.replace(/<(\/?)(source|contexte)/gi, '‹$1$2')
+  return text.replace(/<(\/?)(source|contexte|deja_enregistre)/gi, '‹$1$2')
+}
+
+/** Élément d'historique déjà créé depuis la source, transmis lors d'une réanalyse. */
+export interface AlreadyRecordedEvent {
+  projectName: string
+  occurredAt: string
+  title: string
+  content: string
 }
 
 export function buildAnalysisPrompt(
   source: AnalysisSource,
   context: AnalysisContext,
+  alreadyRecorded: readonly AlreadyRecordedEvent[] = [],
 ): { system: string; user: string } {
   const contextJson = JSON.stringify({
     projets: context.projects.slice(0, AI_LIMITS.maxProjects).map((project) => ({
@@ -80,9 +90,25 @@ export function buildAnalysisPrompt(
     axes_transverses: context.topics.map((topic) => topic.name),
   })
   const text = neutralize(source.rawText).slice(0, AI_LIMITS.maxSourceChars)
+  const recorded =
+    alreadyRecorded.length > 0
+      ? [
+          `<deja_enregistre>${neutralize(
+            JSON.stringify(
+              alreadyRecorded.slice(0, 30).map((event) => ({
+                projet: event.projectName,
+                date: event.occurredAt,
+                titre: event.title,
+                contenu: event.content.slice(0, 800),
+              })),
+            ),
+          )}</deja_enregistre>`,
+        ]
+      : []
   const user = [
     `Date du jour : ${context.today}`,
     `<contexte>${contextJson}</contexte>`,
+    ...recorded,
     '<source>',
     `Type : ${source.kind}`,
     `Titre : ${neutralize(source.title)}`,

@@ -250,3 +250,14 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - L'agent de la bulle reçoit la fiche (`fiche_structuree`) avec le premier morceau de `get_source` (500 lignes par tableau au plus).
   - La consommation est comptée sous le libellé « analysis » pour éviter une reconstruction de `ai_usage`. Les images ne sont pas transmises à la structuration.
 - **Conséquences** : un backlog en tableau reste exploitable ligne à ligne sans coût IA. Une analyse coûte désormais deux appels (classement + structuration, jusqu'à 80 000 caractères de texte et 16 000 tokens de réponse). Les tableaux mal formés (sans ligne de délimitation `| --- |`) ne sont pas reconnus localement.
+
+## ADR-027 — Réanalyse d'une source déjà classée : ajout sans suppression, l'IA voit l'existant
+
+- **Statut** : acceptée (2026-12-04).
+- **Contexte** : une source déjà classée ne pouvait plus être analysée (panneau IA masqué hors statut « à classer »), alors qu'un modèle plus récent, une source mal classée ou un projet créé depuis justifient de la reprendre. Relancer naïvement l'analyse recréerait les mêmes événements et tâches.
+- **Décision** :
+  - Le panneau d'analyse IA s'affiche aussi pour une source classée (« Relancer l'analyse »), pas pour une source archivée (« Remettre à classer » reste le chemin). La fenêtre « Source brute archivée », ouverte depuis un événement de l'historique, propose un lien « Relancer l'analyse » vers la source dans la boîte d'ingestion.
+  - Le panneau liste ce qui est déjà issu de la source (`sourceEventsList` : événements de tous projets avec le nom du projet), avec un lien vers chaque projet.
+  - L'analyse d'une source non « à classer » reçoit ces événements dans `<deja_enregistre>` (30 au plus, contenu coupé à 800 caractères, balises neutralisées) et la consigne de ne proposer que ce qui manque ou a changé.
+  - Rien n'est supprimé ni remplacé : ce que l'utilisateur valide s'ajoute à l'existant, après la revue habituelle.
+- **Conséquences** : une source peut être reprise à tout moment sans perdre l'historique. Le dédoublonnage repose sur le modèle et sur la revue humaine, pas sur une règle stricte : un doublon reste possible si l'utilisateur le valide. Un événement saisi à la main (sans source) n'a rien à réanalyser.

@@ -35,19 +35,29 @@ interface AiAnalysisPanelProps {
   onCommitted: (message: string, links: CommitLinks) => void
 }
 
-/** Analyse IA d'une source en attente : lancement, puis file de revue (validation humaine). */
+/**
+ * Analyse IA d'une source à classer ou déjà classée (réanalyse) : lancement, puis file de revue
+ * (validation humaine). Une réanalyse signale ce qui est déjà issu de la source.
+ */
 export function AiAnalysisPanel({ source, projects, topics, onCommitted }: AiAnalysisPanelProps) {
   const t = useT()
   const config = useAiConfig()
+  const reanalysis = source.status === 'processed'
   const analysisQuery = useWorkspaceQuery('sourceAnalysisGet', { sourceId: source.id })
   const tasksQuery = useWorkspaceQuery('tasksList', { includeDone: false })
+  const linkedQuery = useWorkspaceQuery(
+    'sourceEventsList',
+    { sourceId: source.id },
+    { enabled: reanalysis },
+  )
   const discard = useWorkspaceMutation('sourceAnalysisDelete')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (source.status !== 'pending' || !config) return null
+  if (source.status === 'archived' || !config) return null
 
   const proposal = analysisQuery.data ?? null
+  const linkedEvents = reanalysis && Array.isArray(linkedQuery.data) ? linkedQuery.data : []
 
   const analyze = async () => {
     setBusy(true)
@@ -80,11 +90,43 @@ export function AiAnalysisPanel({ source, projects, topics, onCommitted }: AiAna
       actions={
         <Button variant="primary" disabled={busy || !config.ready} onClick={() => void analyze()}>
           <Sparkles size={14} aria-hidden />
-          {busy ? 'Analyse en cours…' : proposal ? 'Relancer l’analyse' : 'Analyser avec l’IA'}
+          {busy
+            ? 'Analyse en cours…'
+            : proposal || reanalysis
+              ? 'Relancer l’analyse'
+              : 'Analyser avec l’IA'}
         </Button>
       }
     >
       <p className="mb-3 text-xs text-muted">{t.ai.transmitted}</p>
+      {reanalysis ? (
+        <div className="mb-3 rounded-md border border-border bg-surface-2 p-2.5 text-xs text-fg-2">
+          <p>
+            Source déjà classée. Une réanalyse propose seulement ce qui manque ou a changé : rien
+            n’est supprimé, et ce que tu valides s’ajoute à l’existant.
+          </p>
+          {linkedEvents.length > 0 ? (
+            <>
+              <p className="mt-1.5 font-semibold text-fg">
+                Déjà issu de cette source ({linkedEvents.length}) :
+              </p>
+              <ul className="mt-0.5 list-disc pl-4">
+                {linkedEvents.map((event) => (
+                  <li key={event.id}>
+                    <Link
+                      href={`/projects/${event.projectId}`}
+                      className="text-teal hover:underline"
+                    >
+                      {event.projectName}
+                    </Link>{' '}
+                    · {event.title}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      ) : null}
       {!config.ready ? (
         <p className="text-xs text-fg-2">
           {config.enabled

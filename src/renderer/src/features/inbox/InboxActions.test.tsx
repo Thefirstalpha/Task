@@ -60,5 +60,9 @@ describe('SourceDetailDialog', () => {
       expect(screen.getByText('Source brute test')).toBeInTheDocument()
       expect(screen.getByText('Contenu complet de la source.')).toBeInTheDocument()
     })
+    expect(screen.getByRole('link', { name: /Relancer l’analyse/ })).toHaveAttribute(
+      'href',
+      '/inbox?id=s1',
+    )
   })
 })

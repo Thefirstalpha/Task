@@ -141,5 +141,19 @@ describe('accès complet aux sources (recherche des pièces jointes, lecture d�
       id: '019abcde-0000-7000-8000-00000000ffff',
     })
     expect(missing).toEqual({ ok: false, error: 'not-found' })
+
+    // Avant une réanalyse : ce qui est déjà issu de la source, avec le nom du projet.
+    const linked = dispatchWorkspace(db, 'sourceEventsList', { sourceId })
+    expect(linked.ok && linked.value).toEqual([
+      {
+        id: event.value.id,
+        projectId: project.value.id,
+        projectName: 'DDI',
+        eventType: 'update',
+        occurredAt: '2026-12-02',
+        title: 'Backlog des fonctionnalités DDI',
+        content: 'Résumé du backlog.',
+      },
+    ])
   })
 })

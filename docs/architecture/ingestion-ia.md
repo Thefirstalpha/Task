@@ -47,6 +47,8 @@ Lors de l'analyse d'une source, le process `main` fournit au modèle un contexte
    - propose d'ajouter une entrée de mise à jour dans l'historique du projet ;
    - identifie les **tâches ouvertes potentiellement résolues** par cette réponse et propose de les cocher comme terminées (`close_task_ids[]`).
 
+**Réanalyse.** Une source déjà classée peut être réanalysée à tout moment (boîte d'ingestion, ou lien « Relancer l'analyse » depuis un événement de l'historique). Le modèle reçoit les événements déjà issus de la source et ne propose que ce qui manque ou a changé ; la validation ajoute sans rien supprimer ([ADR-027](decisions.md)).
+
 **Règle absolue : validation humaine avant application.** La boîte d'ingestion présente chaque proposition sous forme de cartes modifiables (changer le projet cible, fusionner ou modifier un split, décocher une tâche créée ou clôturée, ajouter un axe transverse) avant le clic sur **Valider**.
 
 ## 3. Configuration de l'IA d'entreprise (`token` ou `apiKeyHelper`)

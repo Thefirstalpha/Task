@@ -292,7 +292,16 @@ export class AiService {
       }
 
       const context = await this.buildContext()
-      const prompts = buildAnalysisPrompt({ ...source, rawText }, context)
+      // Réanalyse d'une source déjà classée : le modèle voit ce qui en est déjà issu.
+      const linked =
+        source.status === 'pending'
+          ? null
+          : await this.vault.workspace('sourceEventsList', { sourceId })
+      const prompts = buildAnalysisPrompt(
+        { ...source, rawText },
+        context,
+        linked?.ok ? linked.value : [],
+      )
       if (images.length > 0) prompts.system = `${prompts.system}\n\n${IMAGE_ANALYSIS_HINT}`
       const credential = await this.resolveCredential(view)
       const answer = await callMessages({
