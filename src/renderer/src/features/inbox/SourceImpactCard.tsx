@@ -71,7 +71,7 @@ export function SourceImpactCard({
       await discard.mutateAsync({ sourceId: source.id })
       const docs = outcome.createdDocPageIds.length + outcome.updatedDocPageIds.length
       setResult(
-        `Répercussions appliquées : ${docs} page(s) de documentation, ${outcome.createdTaskIds.length} tâche(s) créée(s), ${outcome.updatedTaskIds.length} modifiée(s), ${outcome.completedTaskIds.length} terminée(s), ${outcome.noteIds.length} note(s).`,
+        `Répercussions appliquées : ${docs} page(s) de documentation, ${outcome.createdTaskIds.length} tâche(s) créée(s), ${outcome.updatedTaskIds.length} modifiée(s), ${outcome.completedTaskIds.length} terminée(s), ${outcome.noteIds.length} note(s), ${outcome.propertyIds.length} propriété(s).`,
       )
       setUnchecked(new Set())
     } catch {

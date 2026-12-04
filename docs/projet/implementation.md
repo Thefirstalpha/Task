@@ -46,6 +46,7 @@ Le build `electron-vite` produit cinq points d'entrée distincts :
 ### Projets, documentation & historique unifié
 
 - CRUD des projets avec statut, couleur, alias/mots-clés pour l'aide au classement (`src/renderer/src/features/projects/`).
+- **Propriétés typées libres** (`entity_property`, `PropertiesPanel.tsx`, `src/shared/properties.ts`) sur les projets et les tâches : clé libre, type déduit de la saisie (texte, nombre, date, oui/non, personne, lien, statut, liste), suggestions des clés déjà employées, métadonnées cachées affichables à la demande. L'agent IA les lit toutes et peut en proposer (`set_property`, bulle et post-actions) — [ADR-031](../architecture/decisions.md).
 - **Documentation structurée par projet** façon OneNote : sommaire hiérarchique, éditeur Riche ↔ Markdown et propositions IA validables (`ProjectDocsView.tsx`, `src/data/workspace/docs.ts`, `src/main/ai/docs.ts`). L’éditeur se resynchronise quand la page ouverte est modifiée ailleurs (assistant IA, proposition appliquée) ; s’il y a des éditions locales non enregistrées, il les conserve et propose de charger la version à jour plutôt que de l’écraser. Un bouton **Historique** ouvre la liste des versions de la page (date, auteur utilisateur/IA, +/− lignes) avec, pour chacune, le diff par rapport à la version précédente ou le contenu complet (`DocHistoryDialog.tsx`, `projectDocRevisionsList`) — [ADR-017](../architecture/decisions.md).
 - **Historique chronologique unifié** par projet : événements datés, notes de réunion et tâches terminées, avec remontée vers la source d'origine.
 

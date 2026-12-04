@@ -297,3 +297,14 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - Un bouton « Historique des discussions » liste les discussions (titre, date, nombre de messages), les rouvre dans le fil, ou les supprime. « Nouvelle discussion » repart d'un fil vide.
   - Une discussion rouverte se poursuit normalement : ses 16 derniers échanges sont renvoyés à l'IA comme contexte, comme pour une discussion en cours. La trace des actions appliquées n'est jamais renvoyée.
 - **Conséquences** : les échanges avec l'IA restent consultables, chiffrés dans la base locale comme le reste des données. Rien de plus n'est transmis au fournisseur. Pas de recherche plein texte dans les discussions à ce stade.
+
+## ADR-031 — Propriétés typées libres, visibles ou cachées, lisibles par l'agent IA
+
+- **Statut** : acceptée (2026-12-04). Met en œuvre le troisième volet de l'ADR-025.
+- **Contexte** : l'application doit refléter la réflexion de l'utilisateur. Des informations structurées propres à chaque projet (date de mise en production, responsable, budget, domaines…) n'avaient pas de place, et l'agent IA n'avait pas de métadonnées sur lesquelles s'appuyer. L'utilisateur ne veut pas de configuration préalable.
+- **Décision** :
+  - Table commune `entity_property` (schéma v16) : référence polymorphe (`entity_kind` ∈ `project` | `task` | `note` | `event` | `source`, `entity_id`), `key` libre (80 caractères, unique par entité), `value_type` ∈ `text` | `number` | `date` | `boolean` | `person` | `url` | `status` | `list`, valeur JSON, `visibility` (`visible` | `hidden`), `origin` (`user` | `ai` | `system`), source facultative. Faute de clé étrangère possible, des déclencheurs suppriment les propriétés d'une entité supprimée. 60 propriétés par entité au plus.
+  - Aucune configuration : une clé et une valeur suffisent. Le type est déduit de la saisie (date, nombre, oui/non, lien, liste) et reste modifiable. Les clés déjà employées pour ce type d'entité sont suggérées, et une clé connue reprend son type. La valeur est validée selon son type dès l'entrée IPC (un lien n'est admis qu'en `http(s)`).
+  - Panneau « Propriétés » sur la page d'un projet et dans le détail d'une tâche. Les métadonnées cachées n'apparaissent que sur demande et peuvent être rendues visibles.
+  - Agent IA : il voit toutes les propriétés, cachées comprises, du projet étudié et de ses tâches (bulle et post-actions). Il peut en proposer avec `set_property` (projet ou tâche, type, valeur, visibilité), validée comme les autres opérations et appliquée après confirmation, avec l'origine `ai`.
+- **Conséquences** : chaque projet peut porter ses propres informations structurées sans schéma imposé, et les répercussions d'une source peuvent les mettre à jour. Les propriétés des notes, événements et sources sont prévues par le modèle de données, mais pas encore éditables dans l'interface. Les propriétés ne sont pas encore indexées dans la recherche plein texte.

@@ -1,3 +1,4 @@
+import type { PropertyType, PropertyValue, PropertyVisibility } from '../properties'
 import type { ReminderRepeat } from '../scheduled-reminders'
 import type { EventType, TaskColumnStatus, TaskPriority } from '../workspace/model'
 
@@ -192,6 +193,16 @@ export type AiChatOperation =
   | {
       kind: 'delete_reminder'
       reminderId: string
+    }
+  | {
+      /** Propriété typée libre (ADR-031) d'un projet ou d'une tâche, créée ou remplacée. */
+      kind: 'set_property'
+      entityKind: 'project' | 'task'
+      entityId: string
+      key: string
+      type: PropertyType
+      value: PropertyValue
+      visibility: PropertyVisibility
     }
 
 /** Statuts qu'une opération `update_task` peut fixer. */

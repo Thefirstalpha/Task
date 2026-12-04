@@ -11,6 +11,7 @@ import {
   type TaskSummary,
   type TransverseTopicSummary,
 } from '@shared/workspace/model'
+import { PropertiesPanel } from '../../components/PropertiesPanel'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { useT } from '../../i18n'
@@ -350,6 +351,12 @@ function TaskDialogBody({
                 )
               })}
           </div>
+        </div>
+      ) : null}
+
+      {task ? (
+        <div className="rounded-lg border border-border bg-surface-2 p-3">
+          <PropertiesPanel entityKind="task" entityId={task.id} />
         </div>
       ) : null}
 

@@ -345,7 +345,7 @@ export default function AiChatBubble() {
           describeAiOperation(op, projectNames, taskNames, reminderNames),
         ),
         skipped: plan.operations.length - selected.length,
-        summary: `${result.eventIds.length} fait(s), ${result.completedTaskIds.length} tâche(s) terminée(s), ${result.createdTaskIds.length} créée(s), ${result.noteIds.length} note(s)${docSuffix}${reminderSuffix}`,
+        summary: `${result.eventIds.length} fait(s), ${result.completedTaskIds.length} tâche(s) terminée(s), ${result.createdTaskIds.length} créée(s), ${result.noteIds.length} note(s)${docSuffix}${reminderSuffix}${result.propertyIds.length > 0 ? `, ${result.propertyIds.length} propriété(s)` : ''}`,
       },
     ])
   }

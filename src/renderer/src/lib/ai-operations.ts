@@ -1,4 +1,5 @@
 import type { AiChatOperation } from '@shared/ai/model'
+import { formatPropertyValue } from '@shared/properties'
 import { describeRepeat, formatLocalDateTimeFr } from '@shared/scheduled-reminders'
 
 const PRIORITY_LABELS: Record<string, string> = {
@@ -57,6 +58,14 @@ export function describeAiOperation(
       const about = op.taskId ? ` (tâche « ${taskNames.get(op.taskId) ?? 'liée'} »)` : ''
       const until = op.untilAt ? `, jusqu'au ${formatLocalDateTimeFr(op.untilAt)}` : ''
       return `Programmer un rappel « ${op.title} »${about} : le ${formatLocalDateTimeFr(op.at)}, ${describeRepeat(op.repeat, op.intervalMinutes)}${until}`
+    }
+    case 'set_property': {
+      const owner =
+        op.entityKind === 'project'
+          ? `projet « ${projectNames.get(op.entityId) ?? 'Projet'} »`
+          : `tâche « ${taskNames.get(op.entityId) ?? op.entityId} »`
+      const hidden = op.visibility === 'hidden' ? ' (métadonnée cachée)' : ''
+      return `Propriété « ${op.key} » du ${owner} → ${formatPropertyValue(op.type, op.value)}${hidden}`
     }
     case 'delete_reminder':
       return `Supprimer le rappel « ${reminderNames.get(op.reminderId) ?? op.reminderId} »`

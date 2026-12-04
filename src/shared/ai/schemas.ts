@@ -2,6 +2,13 @@ import { z } from 'zod'
 import { isValidIsoDate, isValidIsoTime } from '../dates'
 import { EVENT_TYPES, TASK_PRIORITIES } from '../workspace/model'
 import {
+  normalizePropertyValue,
+  PROPERTY_LIMITS,
+  PROPERTY_TYPES,
+  PROPERTY_VISIBILITIES,
+  propertyValueSchema,
+} from '../properties'
+import {
   isValidLocalDateTime,
   REMINDER_INTERVAL_LIMITS,
   REMINDER_REPEATS,
@@ -166,6 +173,17 @@ export const aiChatOperationSchema = z.discriminatedUnion('kind', [
     kind: z.literal('delete_reminder'),
     reminderId: idSchema,
   }),
+  z
+    .strictObject({
+      kind: z.literal('set_property'),
+      entityKind: z.enum(['project', 'task']),
+      entityId: idSchema,
+      key: z.string().trim().min(1).max(PROPERTY_LIMITS.keyChars),
+      type: z.enum(PROPERTY_TYPES),
+      value: propertyValueSchema,
+      visibility: z.enum(PROPERTY_VISIBILITIES),
+    })
+    .refine((op) => normalizePropertyValue(op.type, op.value) !== null),
 ])
 
 /** Proposition de post-actions d'une source (ADR-028), enregistrée jusqu'à application ou rejet. */

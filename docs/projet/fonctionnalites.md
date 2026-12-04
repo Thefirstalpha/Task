@@ -28,15 +28,15 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 
 ## C. Projets, transverses & historique
 
-| ID  | Fonctionnalité                                                                                                                                                                          | Origine | Jalon cible | Statut |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
-| C01 | Gestion des projets : création, alias/mots-clés (aide au classement IA), statut, couleur                                                                                                | Besoin  | M1          | ✅     |
-| C02 | Axes / étiquettes transverses multi-projets (ex. « Sécurité ») + tâches/notes autonomes sans projet                                                                                     | Besoin  | M1          | ✅     |
-| C03 | Historique chronologique unifié par projet : événements validés + notes de réunion + tâches finies                                                                                      | Besoin  | M2          | ✅     |
-| C04 | Filtrage de l'historique par type (mail, Teams, réunion, note, tâche achevée), date ou axe transverse                                                                                   | Besoin  | M2          | ✅     |
-| C05 | Vues transverses : consulter toutes les tâches/notes hors projet ou filtrées par un axe transverse                                                                                      | Besoin  | M2 / M3     | ✅     |
-| C06 | Remontée directe vers la source d'origine (texte, métadonnées, pièce jointe) depuis l'historique                                                                                        | Besoin  | M2 / M4     | ✅     |
-| C07 | Propriétés typées libres (texte, nombre, date, personne, statut…) sans configuration préalable, visibles ou cachées, accessibles à l’agent IA — [ADR-025](../architecture/decisions.md) | Besoin  | M6+         | ⬜     |
+| ID  | Fonctionnalité                                                                                                                                                                                                                                       | Origine | Jalon cible | Statut |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
+| C01 | Gestion des projets : création, alias/mots-clés (aide au classement IA), statut, couleur                                                                                                                                                             | Besoin  | M1          | ✅     |
+| C02 | Axes / étiquettes transverses multi-projets (ex. « Sécurité ») + tâches/notes autonomes sans projet                                                                                                                                                  | Besoin  | M1          | ✅     |
+| C03 | Historique chronologique unifié par projet : événements validés + notes de réunion + tâches finies                                                                                                                                                   | Besoin  | M2          | ✅     |
+| C04 | Filtrage de l'historique par type (mail, Teams, réunion, note, tâche achevée), date ou axe transverse                                                                                                                                                | Besoin  | M2          | ✅     |
+| C05 | Vues transverses : consulter toutes les tâches/notes hors projet ou filtrées par un axe transverse                                                                                                                                                   | Besoin  | M2 / M3     | ✅     |
+| C06 | Remontée directe vers la source d'origine (texte, métadonnées, pièce jointe) depuis l'historique                                                                                                                                                     | Besoin  | M2 / M4     | ✅     |
+| C07 | Propriétés typées libres (texte, nombre, date, personne, statut…) sans configuration préalable, visibles ou cachées, accessibles à l’agent IA (projets et tâches) — [ADR-025](../architecture/decisions.md), [ADR-031](../architecture/decisions.md) | Besoin  | M6+         | ✅     |
 
 ## D. Notes & comptes-rendus de réunion
 

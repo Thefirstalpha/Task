@@ -9,6 +9,14 @@ import {
 } from '../ai/schemas'
 import { aiConversationMessagesSchema, CONVERSATION_LIMITS } from '../ai/conversation'
 import { sourceExtractSchema } from '../ai/extract'
+import {
+  normalizePropertyValue,
+  PROPERTY_ENTITY_KINDS,
+  PROPERTY_LIMITS,
+  PROPERTY_TYPES,
+  PROPERTY_VISIBILITIES,
+  propertyValueSchema,
+} from '../properties'
 import { AI_PROVIDERS, AI_USAGE_FEATURES } from '../ai/model'
 import { SOURCE_STATUSES } from '../ingestion/model'
 import {
@@ -322,6 +330,29 @@ export const WORKSPACE_INPUTS = {
         }),
       )
       .max(30),
+  }),
+  entityPropertiesList: z.strictObject({
+    entityKind: z.enum(PROPERTY_ENTITY_KINDS),
+    entityIds: z.array(idSchema).min(1).max(200),
+    includeHidden: z.boolean().optional(),
+  }),
+  entityPropertySet: z
+    .strictObject({
+      entityKind: z.enum(PROPERTY_ENTITY_KINDS),
+      entityId: idSchema,
+      key: shortText(PROPERTY_LIMITS.keyChars),
+      type: z.enum(PROPERTY_TYPES),
+      value: propertyValueSchema,
+      visibility: z.enum(PROPERTY_VISIBILITIES).optional(),
+    })
+    .refine((input) => normalizePropertyValue(input.type, input.value) !== null, {
+      message: 'Valeur incompatible avec le type de la propriété',
+    }),
+  entityPropertyDelete: z.strictObject({
+    id: idSchema,
+  }),
+  entityPropertyKeys: z.strictObject({
+    entityKind: z.enum(PROPERTY_ENTITY_KINDS),
   }),
   aiConversationsList: z.strictObject({
     limit: z.number().int().min(1).max(CONVERSATION_LIMITS.listLimit).optional(),

@@ -1,7 +1,12 @@
 import type { AiChatPlan } from '@shared/ai/model'
 import type { SourceExtract } from '@shared/ai/extract'
 import type { SourceLinkedEvent } from '@shared/workspace/model'
-import { extractForAgent, resolveChatPlan, type ActiveProjectChatDetail } from './assistant'
+import {
+  extractForAgent,
+  propertiesForPrompt,
+  resolveChatPlan,
+  type ActiveProjectChatDetail,
+} from './assistant'
 import type { AnalysisContext } from './proposal'
 
 /** Texte de la source transmis aux post-actions (la fiche structurée l'accompagne). */
@@ -23,7 +28,8 @@ Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour ni bloc Markd
     {"kind": "update_task", "task_id": "<id tâche ouverte>", "title": "...", "description": "...", "priority": "low|medium|high|urgent", "column_status": "todo|in_progress|waiting", "due_date": "AAAA-MM-JJ ou null", "due_time": "HH:MM"},
     {"kind": "complete_task", "task_id": "<id tâche ouverte>"},
     {"kind": "create_task", "project_id": "<id projet>", "title": "...", "description": "...", "priority": "low|medium|high|urgent", "due_date": "AAAA-MM-JJ ou null", "due_time": "HH:MM ou null"},
-    {"kind": "create_note", "project_id": "<id projet>", "title": "...", "body_markdown": "..."}
+    {"kind": "create_note", "project_id": "<id projet>", "title": "...", "body_markdown": "..."},
+    {"kind": "set_property", "entity_kind": "project|task", "entity_id": "<id projet ou tâche>", "key": "nom court", "type": "text|number|date|boolean|person|url|status|list", "value": "...", "visibility": "visible|hidden"}
   ]
 }
 
@@ -32,6 +38,7 @@ Règles :
 - La validation vient d'enregistrer les éléments de <deja_enregistre> : ne les recrée pas. Ne propose aucun événement d'historique.
 - Documentation : intègre les informations durables de la source (périmètre, fonctionnalités, décisions, jalons, architecture, contacts) dans la page existante la plus pertinente avec update_doc_page, en renvoyant la page entière et sans rien perdre de son contenu actuel ; crée une page (create_doc_page) seulement si aucune ne convient. Pour une liste issue d'un tableau de la fiche, reprends ses lignes fidèlement (tableau Markdown ou liste groupée par catégorie).
 - Tâches : update_task si la source change l'échéance, la priorité, le statut ou la description d'une tâche existante (seulement les champs modifiés) ; complete_task si la source montre qu'une tâche est faite ; create_task seulement pour une action attendue de l'utilisateur qui n'est pas déjà suivie.
+- Propriétés : pose avec set_property les informations structurées que la source établit pour un projet ou une tâche (date de mise en production, responsable, budget, statut, lien de référence…), en reprenant une clé existante de "proprietes" quand elle convient. "visible" pour une information utile à l'utilisateur, "hidden" pour une métadonnée de suivi.
 - Fidélité : n'invente rien qui ne soit pas dans la source. Mieux vaut aucune opération qu'une opération douteuse.
 - 20 opérations au plus.`
 
@@ -52,6 +59,7 @@ export function buildImpactPrompt(input: ImpactPromptInput): { system: string; u
     nom: project.name,
     code: project.code,
     description: project.description.slice(0, 2_000),
+    proprietes: propertiesForPrompt(project.properties),
     documentation: project.docs.slice(0, 40).map((page) => ({
       id: page.id ?? null,
       parent_id: page.parentId ?? null,
@@ -69,6 +77,7 @@ export function buildImpactPrompt(input: ImpactPromptInput): { system: string; u
         priorite: task.priority,
         echeance: task.dueDate,
         description: task.description.slice(0, 400),
+        ...(task.properties?.length ? { proprietes: propertiesForPrompt(task.properties) } : {}),
       })),
   }))
   const recorded = input.recorded.slice(0, 30).map((event) => ({

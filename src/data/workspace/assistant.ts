@@ -5,6 +5,7 @@ import type { WorkspaceResult } from '@shared/workspace/model'
 import type { WorkspaceInputs } from '@shared/workspace/schemas'
 import type { Db } from '../db/connection'
 import { fail, mapSqliteError, nowIso, ok, parseStringArray, projectExists } from './helpers'
+import { entityExists, upsertProperty } from './properties'
 import { insertScheduledReminder } from './scheduled-reminders'
 
 interface BriefingRow {
@@ -105,6 +106,7 @@ export function applyAiChatOperations(
   updatedTaskIds: string[]
   createdReminderIds: string[]
   deletedReminderIds: string[]
+  propertyIds: string[]
 }> {
   for (const op of operations) {
     if (op.kind === 'add_project_event' && !projectExists(db, op.projectId)) {
@@ -136,6 +138,9 @@ export function applyAiChatOperations(
       }
       if (op.projectId && !projectExists(db, op.projectId)) return fail('invalid-reference')
     }
+    if (op.kind === 'set_property' && !entityExists(db, op.entityKind, op.entityId)) {
+      return fail('invalid-reference')
+    }
     if (op.kind === 'delete_reminder') {
       const exists = db.prepare('SELECT 1 FROM scheduled_reminder WHERE id = ?').get(op.reminderId)
       if (!exists) return fail('invalid-reference')
@@ -157,6 +162,7 @@ export function applyAiChatOperations(
   const updatedTaskIds: string[] = []
   const createdReminderIds: string[] = []
   const deletedReminderIds: string[] = []
+  const propertyIds: string[] = []
 
   try {
     db.transaction(() => {
@@ -268,6 +274,10 @@ export function applyAiChatOperations(
           if (row?.project_id) touchedProjects.add(row.project_id)
         } else if (op.kind === 'create_reminder') {
           createdReminderIds.push(insertScheduledReminder(db, { ...op, origin: 'ai' }, now))
+        } else if (op.kind === 'set_property') {
+          const propertyId = upsertProperty(db, { ...op, origin: 'ai', sourceId: null }, now)
+          if (propertyId) propertyIds.push(propertyId)
+          if (op.entityKind === 'project') touchedProjects.add(op.entityId)
         } else if (op.kind === 'delete_reminder') {
           db.prepare('DELETE FROM scheduled_reminder WHERE id = ?').run(op.reminderId)
           deletedReminderIds.push(op.reminderId)
@@ -307,6 +317,7 @@ export function applyAiChatOperations(
       updatedTaskIds,
       createdReminderIds,
       deletedReminderIds,
+      propertyIds,
     })
   } catch (error) {
     return mapSqliteError(error)

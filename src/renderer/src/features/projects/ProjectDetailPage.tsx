@@ -26,6 +26,7 @@ import type {
   TransverseTopicSummary,
 } from '@shared/workspace/model'
 import { MarkdownView } from '../../components/MarkdownView'
+import { PropertiesPanel } from '../../components/PropertiesPanel'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -197,6 +198,10 @@ export default function ProjectDetailPage() {
           </div>
         }
       />
+
+      <div className="mb-5 rounded-lg border border-border bg-surface p-3">
+        <PropertiesPanel entityKind="project" entityId={project.id} />
+      </div>
 
       {project.aliases.length > 0 || project.topicIds.length > 0 ? (
         <div className="mb-5 flex flex-wrap items-center gap-2">

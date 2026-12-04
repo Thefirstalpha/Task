@@ -38,6 +38,7 @@ import {
   parseChatToolCalls,
   resolveDailyBriefing,
   type ActiveProjectChatDetail,
+  type PropertyForAgent,
   type AiChatToolCall,
   type AiChatToolResult,
 } from './assistant'
@@ -59,6 +60,7 @@ import { buildProjectDocsPrompt, resolveProjectDocProposal } from './docs'
 import { buildExtractPrompt, resolveAiExtract } from './extract'
 import { buildImpactPrompt, IMPACT_MAX_PROJECTS, resolveImpactPlan } from './impact'
 import { buildLocalExtract } from '@shared/ai/extract'
+import type { EntityProperty } from '@shared/properties'
 import { localDateTimeOf } from '@shared/scheduled-reminders'
 import {
   buildAnalysisPrompt,
@@ -592,7 +594,38 @@ export class AiService {
     if (!projRes.ok) return null
     const docPages = docsRes.ok ? docsRes.value : []
     for (const d of docPages) knownDocPageIds.add(d.id)
+    const taskList = projectTasksRes.ok ? projectTasksRes.value : []
+    // Propriétés typées (ADR-031), cachées comprises : l'agent voit toutes les métadonnées.
+    const [projectProps, taskProps] = await Promise.all([
+      this.vault.workspace('entityPropertiesList', {
+        entityKind: 'project',
+        entityIds: [projectId],
+        includeHidden: true,
+      }),
+      taskList.length > 0
+        ? this.vault.workspace('entityPropertiesList', {
+            entityKind: 'task',
+            entityIds: taskList.slice(0, 200).map((t) => t.id),
+            includeHidden: true,
+          })
+        : Promise.resolve(null),
+    ])
+    const toAgent = (property: EntityProperty): PropertyForAgent => ({
+      key: property.key,
+      type: property.type,
+      value: property.value,
+      visibility: property.visibility,
+      origin: property.origin,
+    })
+    const propsByTask = new Map<string, PropertyForAgent[]>()
+    for (const property of taskProps?.ok && Array.isArray(taskProps.value) ? taskProps.value : []) {
+      const list = propsByTask.get(property.entityId) ?? []
+      list.push(toAgent(property))
+      propsByTask.set(property.entityId, list)
+    }
     return {
+      properties:
+        projectProps.ok && Array.isArray(projectProps.value) ? projectProps.value.map(toAgent) : [],
       id: projRes.value.id,
       name: projRes.value.name,
       code: projRes.value.code,
@@ -616,17 +649,16 @@ export class AiService {
       notes: notesRes.ok
         ? notesRes.value.map((n) => ({ title: n.title, bodyMarkdown: n.bodyMarkdown }))
         : [],
-      tasks: projectTasksRes.ok
-        ? projectTasksRes.value.map((t) => ({
-            id: t.id,
-            title: t.title,
-            columnStatus: t.columnStatus,
-            priority: t.priority,
-            dueDate: t.dueDate,
-            waitingOn: t.waitingOn,
-            description: t.description,
-          }))
-        : [],
+      tasks: taskList.map((t) => ({
+        id: t.id,
+        title: t.title,
+        columnStatus: t.columnStatus,
+        priority: t.priority,
+        dueDate: t.dueDate,
+        waitingOn: t.waitingOn,
+        description: t.description,
+        properties: propsByTask.get(t.id),
+      })),
     }
   }
 

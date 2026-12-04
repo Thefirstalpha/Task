@@ -66,6 +66,7 @@ function setup(calls: Array<[string, unknown]>) {
                 updatedDocPageIds: [],
                 createdReminderIds: [],
                 deletedReminderIds: [],
+                propertyIds: [],
                 updatedTaskIds: [T1],
               },
             }

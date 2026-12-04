@@ -29,6 +29,12 @@ import {
   saveAiConversation,
 } from './conversations'
 import { getSourceExtract, saveSourceExtract } from './extract'
+import {
+  deleteEntityProperty,
+  listEntityProperties,
+  listPropertyKeys,
+  setEntityProperty,
+} from './properties'
 import { deleteSourceImpact, getSourceImpact, saveSourceImpact } from './impact'
 import {
   createScheduledReminder,
@@ -124,6 +130,10 @@ const HANDLERS: HandlerMap = {
   aiUsagePurge: (db, input) => purgeAiUsage(db, input),
   aiChatApply: (db, input) => applyAiChatOperations(db, input),
   sourceImpactGet: (db, input) => getSourceImpact(db, input),
+  entityPropertiesList: (db, input) => listEntityProperties(db, input),
+  entityPropertySet: (db, input) => setEntityProperty(db, input),
+  entityPropertyDelete: (db, input) => deleteEntityProperty(db, input),
+  entityPropertyKeys: (db, input) => listPropertyKeys(db, input),
   aiConversationsList: (db, input) => listAiConversations(db, input),
   aiConversationGet: (db, input) => getAiConversation(db, input),
   aiConversationSave: (db, input) => saveAiConversation(db, input),

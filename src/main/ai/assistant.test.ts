@@ -400,6 +400,69 @@ describe('assistant IA (bulle & briefing)', () => {
       { kind: 'delete_reminder', reminderId: R1 },
     ])
 
+    const props = resolveChatPlan(
+      {
+        summary: 'Propriétés',
+        operations: [
+          {
+            kind: 'set_property',
+            entity_kind: 'project',
+            entity_id: P1,
+            key: '  Mise   en production ',
+            type: 'date',
+            value: '2027-03-31',
+            visibility: 'visible',
+          },
+          {
+            kind: 'set_property',
+            entity_kind: 'task',
+            entity_id: T1,
+            key: 'Budget',
+            type: 'number',
+            value: '12,5',
+          },
+          {
+            kind: 'set_property',
+            entity_kind: 'project',
+            entity_id: P1,
+            key: 'Budget',
+            type: 'number',
+            value: 'beaucoup',
+          },
+          {
+            kind: 'set_property',
+            entity_kind: 'task',
+            entity_id: P1,
+            key: 'X',
+            type: 'text',
+            value: 'y',
+          },
+        ],
+      },
+      withTime,
+      { model: 'm', generatedAt: '' },
+    )
+    expect(props?.operations).toEqual([
+      {
+        kind: 'set_property',
+        entityKind: 'project',
+        entityId: P1,
+        key: 'Mise en production',
+        type: 'date',
+        value: '2027-03-31',
+        visibility: 'visible',
+      },
+      {
+        kind: 'set_property',
+        entityKind: 'task',
+        entityId: T1,
+        key: 'Budget',
+        type: 'number',
+        value: 12.5,
+        visibility: 'visible',
+      },
+    ])
+
     const prompt = buildChatActionPrompt('Rappelle-moi à 15 h', withTime)
     expect(prompt.user).toContain('heure locale : 14:10')
     expect(prompt.user).toContain(`"id":"${R1}"`)

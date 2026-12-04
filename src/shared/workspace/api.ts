@@ -11,6 +11,7 @@ import type {
 } from '../ai/model'
 import type { AiConversation, AiConversationSummary } from '../ai/conversation'
 import type { SourceExtract } from '../ai/extract'
+import type { EntityProperty, PropertyKeyUsage } from '../properties'
 import type { ScheduledReminder } from '../scheduled-reminders'
 import type {
   NoteSummary,
@@ -97,7 +98,12 @@ export interface WorkspaceOutputs {
     updatedTaskIds: string[]
     createdReminderIds: string[]
     deletedReminderIds: string[]
+    propertyIds: string[]
   }
+  entityPropertiesList: EntityProperty[]
+  entityPropertySet: { id: string }
+  entityPropertyDelete: null
+  entityPropertyKeys: PropertyKeyUsage[]
   aiConversationsList: AiConversationSummary[]
   aiConversationGet: AiConversation
   aiConversationSave: null
@@ -179,6 +185,10 @@ export const WORKSPACE_METHODS = [
   'aiChatApply',
   'sourceImpactGet',
   'sourceImpactSave',
+  'entityPropertiesList',
+  'entityPropertySet',
+  'entityPropertyDelete',
+  'entityPropertyKeys',
   'aiConversationsList',
   'aiConversationGet',
   'aiConversationSave',
@@ -232,6 +242,8 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'scheduledRemindersList',
   'aiConversationsList',
   'aiConversationGet',
+  'entityPropertiesList',
+  'entityPropertyKeys',
   'projectDocsList',
   'projectDocGet',
   'projectDocRevisionsList',

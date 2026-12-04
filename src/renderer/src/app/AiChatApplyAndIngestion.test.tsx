@@ -36,6 +36,7 @@ describe('AiChatBubble operations & GlobalIngestionLayer', () => {
           updatedTaskIds: [],
           createdReminderIds: [],
           deletedReminderIds: [],
+          propertyIds: [],
         },
       }
     })
