@@ -1,11 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Redirect, Route, Router, Switch, useLocation } from 'wouter'
-import { useHashLocation } from 'wouter/use-hash-location'
 import { AppShell } from './app/AppShell'
 import { SETTINGS_PATH } from './app/navigation'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { StartupLoader } from './components/StartupLoader'
+import { useAppLocation } from './lib/hash-location'
 import { useResolvedTheme } from './lib/theme'
 import { queryClient } from './lib/workspace'
 
@@ -39,7 +39,7 @@ export function App() {
   useDocumentAttributes()
   return (
     <QueryClientProvider client={queryClient}>
-      <Router hook={useHashLocation}>
+      <Router hook={useAppLocation}>
         <AppShell>
           <PageBoundary>
             <Suspense fallback={<StartupLoader />}>
