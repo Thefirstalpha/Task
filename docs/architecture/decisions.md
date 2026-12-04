@@ -286,3 +286,14 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - Bulle IA : la date et l'**heure locale** ainsi que les rappels actifs font partie de son contexte. Deux opérations, `create_reminder` et `delete_reminder`, sont validées comme les autres : rappel unique dans le passé refusé, répétition partie dans le passé reprise à l'occurrence suivante, intervalle borné, références vérifiées, application après confirmation. Les post-actions d'une source (ADR-028) ne peuvent pas créer de rappel.
   - Carte « Rappels programmés » dans le Cockpit : liste, création (date-heure, répétition, intervalle), pause, réactivation, suppression ; les rappels terminés restent consultables.
 - **Conséquences** : un rappel ne se déclenche que si l'application est ouverte (une icône dans la zone de notification reste à l'étude). Le texte d'un rappel transite vers le fournisseur IA seulement quand il est créé ou listé via la bulle.
+
+## ADR-030 — Historique des conversations de la bulle IA, conservé localement
+
+- **Statut** : acceptée (2026-12-04).
+- **Contexte** : une discussion avec la bulle IA disparaissait à sa réinitialisation ou à la fermeture de l'application. L'utilisateur veut retrouver et reprendre une réflexion passée.
+- **Décision** :
+  - Table `ai_conversation` (schéma v15) : identifiant, titre (première question, 120 caractères), projet actif à l'ouverture (`ON DELETE SET NULL`), messages en JSON validés (`aiConversationMessagesSchema` : questions, réponses et trace des actions appliquées ; 400 messages et 40 000 caractères par message au plus), dates de création et de mise à jour.
+  - La bulle attribue un UUIDv7 au premier message et enregistre la discussion entière à chaque changement du fil (`aiConversationSave`, insertion ou remplacement), sans invalider les autres données de l'interface. Rouvrir une discussion ne la réenregistre pas.
+  - Un bouton « Historique des discussions » liste les discussions (titre, date, nombre de messages), les rouvre dans le fil, ou les supprime. « Nouvelle discussion » repart d'un fil vide.
+  - Une discussion rouverte se poursuit normalement : ses 16 derniers échanges sont renvoyés à l'IA comme contexte, comme pour une discussion en cours. La trace des actions appliquées n'est jamais renvoyée.
+- **Conséquences** : les échanges avec l'IA restent consultables, chiffrés dans la base locale comme le reste des données. Rien de plus n'est transmis au fournisseur. Pas de recherche plein texte dans les discussions à ce stade.

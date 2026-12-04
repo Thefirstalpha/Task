@@ -1,12 +1,14 @@
 import {
   Bot,
   Check,
+  History,
   Loader2,
   PanelRight,
   PictureInPicture2,
   RotateCcw,
   Send,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react'
 import {
@@ -23,13 +25,23 @@ import type { AiChatMessage, AiChatPageContext, AiChatPlan } from '@shared/ai/mo
 import { MarkdownView } from '../components/MarkdownView'
 import { DocUpdatePreview } from '../components/AiOperationView'
 import { describeAiOperation } from '../lib/ai-operations'
-import { UUID_PATTERN } from '@shared/uuid'
+import {
+  CONVERSATION_LIMITS,
+  conversationTitleOf,
+  type AiConversationSummary,
+} from '@shared/ai/conversation'
+import { UUID_PATTERN, uuidv7 } from '@shared/uuid'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { useT } from '../i18n'
 import { useAiConfig } from '../lib/ai'
 import { getApi } from '../lib/api'
-import { useWorkspaceMutation, useWorkspaceQuery } from '../lib/workspace'
+import {
+  callWorkspace,
+  queryClient,
+  useWorkspaceMutation,
+  useWorkspaceQuery,
+} from '../lib/workspace'
 
 const MIN_PANEL_WIDTH = 320
 const MAX_PANEL_WIDTH = 760
@@ -78,6 +90,11 @@ export default function AiChatBubble() {
   const [prompt, setPrompt] = useState('')
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<ThreadEntry[]>([])
+  // Historique des discussions (ADR-030) : identifiant attribué au premier message.
+  const [conversationId, setConversationId] = useState<string | null>(null)
+  const [showHistory, setShowHistory] = useState(false)
+  const conversationProjectRef = useRef<string | null>(null)
+  const skipSaveRef = useRef(false)
   const [plan, setPlan] = useState<AiChatPlan | null>(null)
   const [checked, setChecked] = useState<boolean[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -91,6 +108,11 @@ export default function AiChatBubble() {
   )
   const tasksQuery = useWorkspaceQuery('tasksList', { includeDone: false }, { enabled: open })
   const remindersQuery = useWorkspaceQuery('scheduledRemindersList', {}, { enabled: open })
+  const conversationsQuery = useWorkspaceQuery(
+    'aiConversationsList',
+    {},
+    { enabled: open && showHistory },
+  )
   const applyPlan = useWorkspaceMutation('aiChatApply')
 
   const projectNames = useMemo(
@@ -162,9 +184,69 @@ export default function AiChatBubble() {
     window.addEventListener('pointerup', onUp)
   }
 
+  // Chaque changement du fil est enregistré (sauf juste après le chargement d'une discussion).
+  useEffect(() => {
+    if (!conversationId || messages.length === 0) return
+    if (skipSaveRef.current) {
+      skipSaveRef.current = false
+      return
+    }
+    const stored = messages
+      .slice(-CONVERSATION_LIMITS.maxMessages)
+      .map((entry) =>
+        entry.role === 'applied'
+          ? entry
+          : { ...entry, content: entry.content.slice(0, CONVERSATION_LIMITS.maxContentChars) },
+      )
+    callWorkspace('aiConversationSave', {
+      id: conversationId,
+      title: conversationTitleOf(stored),
+      projectId: conversationProjectRef.current,
+      messages: stored,
+    })
+      .then(() => queryClient.invalidateQueries({ queryKey: ['workspace', 'aiConversationsList'] }))
+      .catch(() => {
+        // L'historique est un confort : un échec d'écriture ne bloque pas la discussion.
+      })
+  }, [messages, conversationId])
+
+  const loadConversation = async (id: string) => {
+    try {
+      const conversation = await callWorkspace('aiConversationGet', { id })
+      skipSaveRef.current = true
+      conversationProjectRef.current = conversation.projectId
+      setConversationId(conversation.id)
+      setMessages(conversation.messages)
+      setPlan(null)
+      setChecked([])
+      setError(null)
+      setShowHistory(false)
+    } catch {
+      setError('Discussion introuvable.')
+    }
+  }
+
+  const deleteConversation = async (id: string) => {
+    try {
+      await callWorkspace('aiConversationDelete', { id })
+    } catch {
+      // Déjà supprimée : la liste est rafraîchie ci-dessous.
+    }
+    await queryClient.invalidateQueries({ queryKey: ['workspace', 'aiConversationsList'] })
+    if (id === conversationId) {
+      setConversationId(null)
+      setMessages([])
+    }
+  }
+
   const sendMessage = async () => {
     const trimmed = prompt.trim()
     if (!trimmed || busy) return
+    if (!conversationId) {
+      conversationProjectRef.current = pageContext.projectId ?? null
+      setConversationId(uuidv7())
+    }
+    setShowHistory(false)
     const previousHistory = messages.filter(isChatMessage).slice(-16)
     setMessages((prev) => [...prev, { role: 'user', content: trimmed }])
     setPrompt('')
@@ -227,6 +309,8 @@ export default function AiChatBubble() {
   }
 
   const resetConversation = () => {
+    setConversationId(null)
+    setShowHistory(false)
     setMessages([])
     setPlan(null)
     setChecked([])
@@ -327,6 +411,18 @@ export default function AiChatBubble() {
           <h2 className="text-sm font-semibold text-fg">Assistant IA</h2>
         </div>
         <div className="flex items-center gap-1">
+          {config?.ready ? (
+            <Button
+              variant="ghost"
+              iconOnly
+              aria-label="Historique des discussions"
+              aria-pressed={showHistory}
+              title="Historique des discussions"
+              onClick={() => setShowHistory((value) => !value)}
+            >
+              <History size={13} aria-hidden />
+            </Button>
+          ) : null}
           {messages.length > 0 || plan ? (
             <Button
               variant="ghost"
@@ -380,6 +476,16 @@ export default function AiChatBubble() {
             <div className="flex items-center gap-1.5 text-xs text-muted">
               <Badge tone="accent">Projet actif : {activeProjectName}</Badge>
             </div>
+          ) : null}
+
+          {showHistory ? (
+            <ConversationHistory
+              conversations={Array.isArray(conversationsQuery.data) ? conversationsQuery.data : []}
+              loading={conversationsQuery.isPending}
+              currentId={conversationId}
+              onOpen={(id) => void loadConversation(id)}
+              onDelete={(id) => void deleteConversation(id)}
+            />
           ) : null}
 
           <div
@@ -519,5 +625,60 @@ export default function AiChatBubble() {
         </>
       )}
     </ContainerTag>
+  )
+}
+
+/** Discussions passées de la bulle, de la plus récente à la plus ancienne. */
+function ConversationHistory({
+  conversations,
+  loading,
+  currentId,
+  onOpen,
+  onDelete,
+}: {
+  conversations: readonly AiConversationSummary[]
+  loading: boolean
+  currentId: string | null
+  onOpen: (id: string) => void
+  onDelete: (id: string) => void
+}) {
+  return (
+    <section
+      aria-label="Historique des discussions"
+      className="grid max-h-60 gap-1 overflow-y-auto rounded-lg border border-border bg-surface-2 p-2"
+    >
+      {loading ? <p className="text-xs text-muted">Chargement…</p> : null}
+      {!loading && conversations.length === 0 ? (
+        <p className="text-xs text-muted">Aucune discussion enregistrée.</p>
+      ) : null}
+      {conversations.map((conversation) => (
+        <div key={conversation.id} className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onOpen(conversation.id)}
+            className={`min-w-0 flex-1 rounded px-2 py-1 text-left text-xs hover:bg-surface ${
+              conversation.id === currentId ? 'font-semibold text-pink' : 'text-fg'
+            }`}
+          >
+            <span className="block truncate">{conversation.title}</span>
+            <span className="text-[11px] text-muted">
+              {new Date(conversation.updatedAt).toLocaleString('fr-FR', {
+                dateStyle: 'short',
+                timeStyle: 'short',
+              })}{' '}
+              · {conversation.messageCount} message(s)
+            </span>
+          </button>
+          <Button
+            variant="ghost"
+            iconOnly
+            aria-label={`Supprimer la discussion « ${conversation.title} »`}
+            onClick={() => onDelete(conversation.id)}
+          >
+            <Trash2 size={12} aria-hidden />
+          </Button>
+        </div>
+      ))}
+    </section>
   )
 }

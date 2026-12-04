@@ -22,6 +22,12 @@ import {
   saveProjectDocProposal,
   updateProjectDoc,
 } from './docs'
+import {
+  deleteAiConversation,
+  getAiConversation,
+  listAiConversations,
+  saveAiConversation,
+} from './conversations'
 import { getSourceExtract, saveSourceExtract } from './extract'
 import { deleteSourceImpact, getSourceImpact, saveSourceImpact } from './impact'
 import {
@@ -118,6 +124,10 @@ const HANDLERS: HandlerMap = {
   aiUsagePurge: (db, input) => purgeAiUsage(db, input),
   aiChatApply: (db, input) => applyAiChatOperations(db, input),
   sourceImpactGet: (db, input) => getSourceImpact(db, input),
+  aiConversationsList: (db, input) => listAiConversations(db, input),
+  aiConversationGet: (db, input) => getAiConversation(db, input),
+  aiConversationSave: (db, input) => saveAiConversation(db, input),
+  aiConversationDelete: (db, input) => deleteAiConversation(db, input),
   scheduledRemindersList: (db, input) => listScheduledReminders(db, input),
   scheduledReminderCreate: (db, input) => createScheduledReminder(db, input),
   scheduledReminderUpdate: (db, input) => updateScheduledReminder(db, input),

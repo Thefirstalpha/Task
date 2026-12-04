@@ -7,6 +7,7 @@ import {
   aiImpactPlanSchema,
   aiProposalSchema,
 } from '../ai/schemas'
+import { aiConversationMessagesSchema, CONVERSATION_LIMITS } from '../ai/conversation'
 import { sourceExtractSchema } from '../ai/extract'
 import { AI_PROVIDERS, AI_USAGE_FEATURES } from '../ai/model'
 import { SOURCE_STATUSES } from '../ingestion/model'
@@ -321,6 +322,21 @@ export const WORKSPACE_INPUTS = {
         }),
       )
       .max(30),
+  }),
+  aiConversationsList: z.strictObject({
+    limit: z.number().int().min(1).max(CONVERSATION_LIMITS.listLimit).optional(),
+  }),
+  aiConversationGet: z.strictObject({
+    id: idSchema,
+  }),
+  aiConversationSave: z.strictObject({
+    id: idSchema,
+    title: shortText(CONVERSATION_LIMITS.maxTitleChars),
+    projectId: idSchema.nullable().optional(),
+    messages: aiConversationMessagesSchema,
+  }),
+  aiConversationDelete: z.strictObject({
+    id: idSchema,
   }),
   scheduledRemindersList: z.strictObject({
     includeInactive: z.boolean().optional(),
