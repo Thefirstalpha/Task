@@ -208,7 +208,8 @@ function TaskDialogBody({
         </label>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      {/* L'échéance (date + heure) occupe deux colonnes : un champ date a une largeur minimale. */}
+      <div className="grid items-start gap-3 sm:grid-cols-4">
         <label className="grid gap-1 text-xs font-medium text-fg-2">
           Priorité
           <select
@@ -237,18 +238,18 @@ function TaskDialogBody({
           </select>
         </label>
 
-        <div className="grid gap-1 text-xs font-medium text-fg-2">
-          <div className="grid grid-cols-[1fr_7rem] gap-2">
-            <label className="grid gap-1">
+        <div className="grid min-w-0 gap-1 text-xs font-medium text-fg-2 sm:col-span-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,7.5rem)] gap-2">
+            <label className="grid min-w-0 gap-1">
               Échéance
               <input
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="h-9 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
+                className="h-9 w-full min-w-0 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
               />
             </label>
-            <label className="grid gap-1">
+            <label className="grid min-w-0 gap-1">
               Heure limite
               <input
                 type="time"
@@ -256,7 +257,7 @@ function TaskDialogBody({
                 value={dueTime}
                 disabled={!dueDate}
                 onChange={(e) => setDueTime(e.target.value)}
-                className="h-9 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg disabled:opacity-50"
+                className="h-9 w-full min-w-0 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg disabled:opacity-50"
               />
             </label>
           </div>
