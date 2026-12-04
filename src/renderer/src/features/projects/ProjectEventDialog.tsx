@@ -7,6 +7,7 @@ import {
   type ProjectEventSummary,
   type TransverseTopicSummary,
 } from '@shared/workspace/model'
+import { RichMarkdownEditor } from '../../components/RichMarkdownEditor'
 import { TextDiffView } from '../../components/TextDiffView'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
@@ -217,17 +218,18 @@ function ProjectEventForm({
         </div>
       </div>
 
-      <div>
-        <label htmlFor={`${baseId}-content`} className="mb-1 block text-xs font-medium text-fg-2">
+      <div role="group" aria-labelledby={`${baseId}-content`}>
+        <p id={`${baseId}-content`} className="mb-1 block text-xs font-medium text-fg-2">
           {t.projects.timeline.fields.content}
-        </label>
-        <textarea
-          id={`${baseId}-content`}
-          rows={4}
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          className="w-full rounded-md border border-border-strong bg-surface-2 p-2.5 text-sm text-fg"
-        />
+        </p>
+        {/* Même éditeur Riche ↔ Markdown que les notes : un fait se rédige en Markdown (D04). */}
+        <div className="max-h-72 overflow-y-auto rounded-md border border-border-strong bg-surface-2 p-2">
+          <RichMarkdownEditor
+            value={content}
+            onChange={setContent}
+            placeholder="Ce qui a été dit ou décidé (titres #, listes -, cases - [ ], tableaux…)"
+          />
+        </div>
         <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
           {reformatError ? (
             <p role="alert" className="mr-auto text-xs text-danger">

@@ -172,9 +172,16 @@ test('M1 + M2 : base SQLCipher chiffrée, projets, transverse, notes Riche/MD et
   await expect(page.getByRole('heading', { level: 1, name: 'Migration IAM' })).toBeVisible()
   await page.getByRole('button', { name: 'Consigner un fait' }).click()
   await page.getByLabel('Titre / fait marquant').fill('Validation architecture SSO')
-  await page.getByLabel('Ce qui a été dit ou décidé').fill('Okta retenu en réunion orale.')
+  const factDialog = page.getByRole('dialog')
+  await factDialog.getByRole('radio', { name: 'Markdown' }).click()
+  await factDialog
+    .getByRole('textbox', { name: 'Contenu Markdown' })
+    .fill('**Okta** retenu en réunion orale.\n\n- MFA obligatoire')
   await page.getByRole('button', { name: 'Ajouter à l’historique' }).click()
   await expect(page.getByText('Validation architecture SSO')).toBeVisible()
+  // Le fait est rendu en Markdown dans l'historique (D04).
+  await expect(page.getByText('Okta', { exact: true })).toBeVisible()
+  await expect(page.getByText('MFA obligatoire')).toBeVisible()
 
   // 3. Créer une note de réunion sur ce projet, basculer Markdown <-> Riche et convertir une ligne en tâche
   await page.getByRole('radio', { name: /^Notes \(/ }).click()

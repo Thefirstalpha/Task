@@ -45,7 +45,7 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 | D01 | Éditeur de notes visuel fluide (type OneNote/Notion) avec bascule facile vers/depuis le Markdown                                                            | Besoin  | M2          | ✅     |
 | D02 | Horodatage métier (date de la réunion) et participants / interlocuteurs                                                                                     | Besoin  | M2          | ✅     |
 | D03 | Conversion de lignes/cases de note en tâches et extraction IA des actions attendues de moi                                                                  | Besoin  | M2 / M5     | ✅     |
-| D04 | Markdown dans les faits consignés de l’historique (réunion orale, décision, échange Teams…) : saisie Riche ↔ Markdown et rendu Markdown dans la chronologie | Besoin  | M6+         | ⬜     |
+| D04 | Markdown dans les faits consignés de l’historique (réunion orale, décision, échange Teams…) : saisie Riche ↔ Markdown et rendu Markdown dans la chronologie | Besoin  | M6+         | ✅     |
 
 ## E. Planification & tâches (façon Teams / Planner)
 

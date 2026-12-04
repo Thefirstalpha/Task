@@ -550,7 +550,9 @@ function TimelineItem({
             </div>
           </div>
           {event.content ? (
-            <p className="mt-2 whitespace-pre-wrap text-sm text-fg-2">{event.content}</p>
+            <div className="mt-2 text-fg-2">
+              <MarkdownView content={event.content} />
+            </div>
           ) : null}
           {event.sourceId || event.sourceRef || event.topicIds.length > 0 ? (
             <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">

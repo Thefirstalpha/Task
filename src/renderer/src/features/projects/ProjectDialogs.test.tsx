@@ -117,8 +117,10 @@ describe('ProjectFormDialog & ProjectEventDialog', () => {
 
     const inputs = screen.getAllByRole('textbox')
     fireEvent.change(inputs[0]!, { target: { value: 'Décision COPIL' } })
-    fireEvent.change(screen.getByLabelText('Ce qui a été dit ou décidé'), {
-      target: { value: 'Go validé en séance.' },
+    // Le contenu se saisit avec l'éditeur Riche ↔ Markdown des notes (D04).
+    fireEvent.click(screen.getByRole('radio', { name: 'Markdown' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Contenu Markdown' }), {
+      target: { value: '- Go validé en séance.' },
     })
 
     const reformatBtn = screen.getByRole('button', { name: /reformater avec l’ia/i })
