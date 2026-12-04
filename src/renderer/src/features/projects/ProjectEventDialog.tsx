@@ -14,6 +14,7 @@ import { Dialog } from '../../components/ui/Dialog'
 import { TopicPicker } from '../../components/ui/TopicPicker'
 import { useT } from '../../i18n'
 import { useAiConfig } from '../../lib/ai'
+import { clearDraft, useDraftField } from '../../lib/form-draft'
 import { getApi } from '../../lib/api'
 import { useWorkspaceMutation, workspaceErrorCode } from '../../lib/workspace'
 
@@ -61,13 +62,31 @@ function ProjectEventForm({
 }: Omit<ProjectEventDialogProps, 'open'>) {
   const t = useT()
   const baseId = useId()
-  const [eventType, setEventType] = useState<EventType>(event?.eventType ?? 'meeting')
-  const [occurredAt, setOccurredAt] = useState(event?.occurredAt ?? todayIsoDate())
-  const [title, setTitle] = useState(event?.title ?? '')
-  const [actorsText, setActorsText] = useState(event?.actors.join(', ') ?? '')
-  const [sourceRef, setSourceRef] = useState(event?.sourceRef ?? '')
-  const [content, setContent] = useState(event?.content ?? '')
-  const [topicIds, setTopicIds] = useState<string[]>(event?.topicIds ?? [])
+  // Brouillon conservé si le dialogue se ferme sans validation.
+  const draftKey = `project-event:${projectId}:${event?.id ?? 'new'}`
+  const [eventType, setEventType] = useDraftField<EventType>(
+    draftKey,
+    'eventType',
+    event?.eventType ?? 'meeting',
+  )
+  const [occurredAt, setOccurredAt] = useDraftField(
+    draftKey,
+    'occurredAt',
+    event?.occurredAt ?? todayIsoDate(),
+  )
+  const [title, setTitle] = useDraftField(draftKey, 'title', event?.title ?? '')
+  const [actorsText, setActorsText] = useDraftField(
+    draftKey,
+    'actors',
+    event?.actors.join(', ') ?? '',
+  )
+  const [sourceRef, setSourceRef] = useDraftField(draftKey, 'sourceRef', event?.sourceRef ?? '')
+  const [content, setContent] = useDraftField(draftKey, 'content', event?.content ?? '')
+  const [topicIds, setTopicIds] = useDraftField<string[]>(
+    draftKey,
+    'topicIds',
+    event?.topicIds ?? [],
+  )
   const [error, setError] = useState<string | null>(null)
   const aiConfig = useAiConfig()
   const [reformatting, setReformatting] = useState(false)
@@ -129,6 +148,7 @@ function ProjectEventForm({
           topicIds,
         })
       }
+      clearDraft(draftKey)
       onClose()
     } catch (failure) {
       setError(t.errors[workspaceErrorCode(failure)])
@@ -297,7 +317,13 @@ function ProjectEventForm({
       ) : null}
 
       <div className="flex justify-end gap-2 border-t border-border pt-3">
-        <Button variant="ghost" onClick={onClose}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            clearDraft(draftKey)
+            onClose()
+          }}
+        >
           Annuler
         </Button>
         <Button type="submit" variant="primary" disabled={busy || !title.trim()}>

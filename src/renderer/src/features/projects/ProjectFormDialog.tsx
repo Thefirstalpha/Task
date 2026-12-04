@@ -11,6 +11,7 @@ import { ColorPicker } from '../../components/ui/ColorPicker'
 import { Dialog } from '../../components/ui/Dialog'
 import { TopicPicker } from '../../components/ui/TopicPicker'
 import { useT } from '../../i18n'
+import { clearDraft, useDraftField } from '../../lib/form-draft'
 import { useWorkspaceMutation, workspaceErrorCode } from '../../lib/workspace'
 
 interface ProjectFormDialogProps {
@@ -53,13 +54,31 @@ function ProjectForm({ onClose, project, topics, onSaved }: Omit<ProjectFormDial
   const baseId = useId()
   const isEditing = Boolean(project)
 
-  const [name, setName] = useState(project?.name ?? '')
-  const [code, setCode] = useState(project?.code ?? '')
-  const [aliasesText, setAliasesText] = useState(project?.aliases.join(', ') ?? '')
-  const [description, setDescription] = useState(project?.description ?? '')
-  const [status, setStatus] = useState<ProjectStatus>(project?.status ?? 'active')
-  const [color, setColor] = useState<string>(project?.color ?? PALETTE[0])
-  const [topicIds, setTopicIds] = useState<string[]>(project?.topicIds ?? [])
+  // Brouillon conservé si le dialogue se ferme sans validation.
+  const draftKey = `project:${project?.id ?? 'new'}`
+  const [name, setName] = useDraftField(draftKey, 'name', project?.name ?? '')
+  const [code, setCode] = useDraftField(draftKey, 'code', project?.code ?? '')
+  const [aliasesText, setAliasesText] = useDraftField(
+    draftKey,
+    'aliases',
+    project?.aliases.join(', ') ?? '',
+  )
+  const [description, setDescription] = useDraftField(
+    draftKey,
+    'description',
+    project?.description ?? '',
+  )
+  const [status, setStatus] = useDraftField<ProjectStatus>(
+    draftKey,
+    'status',
+    project?.status ?? 'active',
+  )
+  const [color, setColor] = useDraftField<string>(draftKey, 'color', project?.color ?? PALETTE[0])
+  const [topicIds, setTopicIds] = useDraftField<string[]>(
+    draftKey,
+    'topicIds',
+    project?.topicIds ?? [],
+  )
   const [error, setError] = useState<string | null>(null)
 
   const createProject = useWorkspaceMutation('projectCreate')
@@ -100,6 +119,7 @@ function ProjectForm({ onClose, project, topics, onSaved }: Omit<ProjectFormDial
         })
         onSaved?.(created.id)
       }
+      clearDraft(draftKey)
       onClose()
     } catch (failure) {
       setError(t.errors[workspaceErrorCode(failure)])
@@ -210,7 +230,13 @@ function ProjectForm({ onClose, project, topics, onSaved }: Omit<ProjectFormDial
       ) : null}
 
       <div className="flex justify-end gap-2 border-t border-border pt-3">
-        <Button variant="ghost" onClick={onClose}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            clearDraft(draftKey)
+            onClose()
+          }}
+        >
           Annuler
         </Button>
         <Button type="submit" variant="primary" disabled={busy || !name.trim()}>

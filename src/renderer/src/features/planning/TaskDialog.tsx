@@ -16,6 +16,7 @@ import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { useT } from '../../i18n'
 import { cx } from '../../lib/cx'
+import { clearDraft, useDraftField } from '../../lib/form-draft'
 import { useWorkspaceMutation, workspaceErrorCode } from '../../lib/workspace'
 
 interface TaskDialogProps {
@@ -86,18 +87,42 @@ function TaskDialogBody({
   const toggleChecklist = useWorkspaceMutation('taskChecklistToggle')
   const deleteChecklist = useWorkspaceMutation('taskChecklistDelete')
 
-  const [title, setTitle] = useState(task?.title ?? '')
-  const [description, setDescription] = useState(task?.description ?? '')
-  const [projectId, setProjectId] = useState<string>(task?.projectId ?? defaultProjectId ?? '')
-  const [columnStatus, setColumnStatus] = useState<TaskColumnStatus>(
+  // Brouillon conservé si le dialogue se ferme sans validation.
+  const draftKey = `task:${task?.id ?? 'new'}`
+  const [title, setTitle] = useDraftField(draftKey, 'title', task?.title ?? '')
+  const [description, setDescription] = useDraftField(
+    draftKey,
+    'description',
+    task?.description ?? '',
+  )
+  const [projectId, setProjectId] = useDraftField<string>(
+    draftKey,
+    'projectId',
+    task?.projectId ?? defaultProjectId ?? '',
+  )
+  const [columnStatus, setColumnStatus] = useDraftField<TaskColumnStatus>(
+    draftKey,
+    'columnStatus',
     task?.columnStatus ?? defaultColumnStatus,
   )
-  const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'medium')
-  const [importance, setImportance] = useState<1 | 2 | 3>(task?.importance ?? 2)
-  const [dueDate, setDueDate] = useState(task?.dueDate ?? '')
-  const [dueTime, setDueTime] = useState(task?.dueTime ?? '')
-  const [waitingOn, setWaitingOn] = useState(task?.waitingOn ?? '')
-  const [topicIds, setTopicIds] = useState<string[]>(task?.topicIds ?? [])
+  const [priority, setPriority] = useDraftField<TaskPriority>(
+    draftKey,
+    'priority',
+    task?.priority ?? 'medium',
+  )
+  const [importance, setImportance] = useDraftField<1 | 2 | 3>(
+    draftKey,
+    'importance',
+    task?.importance ?? 2,
+  )
+  const [dueDate, setDueDate] = useDraftField(draftKey, 'dueDate', task?.dueDate ?? '')
+  const [dueTime, setDueTime] = useDraftField(draftKey, 'dueTime', task?.dueTime ?? '')
+  const [waitingOn, setWaitingOn] = useDraftField(draftKey, 'waitingOn', task?.waitingOn ?? '')
+  const [topicIds, setTopicIds] = useDraftField<string[]>(
+    draftKey,
+    'topicIds',
+    task?.topicIds ?? [],
+  )
   const [newSubtaskLabel, setNewSubtaskLabel] = useState('')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -142,6 +167,7 @@ function TaskDialogBody({
           topicIds,
         })
       }
+      clearDraft(draftKey)
       onClose()
     } catch (error) {
       setErrorMsg(t.errors[workspaceErrorCode(error)])
@@ -157,6 +183,7 @@ function TaskDialogBody({
   const handleDelete = async () => {
     if (!task) return
     await deleteTask.mutateAsync({ id: task.id })
+    clearDraft(draftKey)
     onClose()
   }
 
@@ -462,7 +489,13 @@ function TaskDialogBody({
           <span />
         )}
         <div className="flex gap-2">
-          <Button variant="ghost" onClick={onClose}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              clearDraft(draftKey)
+              onClose()
+            }}
+          >
             Annuler
           </Button>
           <Button

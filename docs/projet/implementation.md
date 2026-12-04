@@ -62,6 +62,7 @@ Le build `electron-vite` produit cinq points d'entrée distincts :
 
 - Tableau **Kanban** triable par priorité, date d'échéance, importance et projet + **vue liste globale** et sous-tâches (`src/renderer/src/features/planning/PlanningPage.tsx`, `TaskDialog.tsx`).
 - **Axes transverses** (`src/renderer/src/features/transverse/TransversePage.tsx`) et tâches/notes autonomes sans projet.
+- **Brouillons des dialogues** (`src/renderer/src/lib/form-draft.ts`) : la saisie des dialogues de tâche, de projet et de fait d'historique survit à une fermeture sans validation (croix, Échap, clic sur le fond). Seuls les champs modifiés sont retenus, en mémoire uniquement ; le brouillon est effacé à la validation, à la suppression ou par « Annuler ». Un clic sur le fond ne ferme le dialogue que s'il y a commencé : une sélection de texte relâchée hors du cadre ne le ferme plus.
 
 ### Ingestion universelle & boîte de réception
 

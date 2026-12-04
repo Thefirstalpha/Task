@@ -22,6 +22,9 @@ export function Dialog({
   children,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  // Le clic n'est un « clic sur le fond » que s'il y a aussi commencé : une sélection de texte
+  // relâchée hors du cadre produit un clic dont la cible est le `<dialog>` lui-même.
+  const pressStartedOnBackdrop = useRef(false)
 
   useEffect(() => {
     const dialog = ref.current
@@ -40,8 +43,13 @@ export function Dialog({
         event.preventDefault()
         onClose()
       }}
+      onMouseDown={(event) => {
+        pressStartedOnBackdrop.current = event.target === ref.current
+      }}
       onClick={(event) => {
-        if (event.target === ref.current) onClose()
+        const startedOnBackdrop = pressStartedOnBackdrop.current
+        pressStartedOnBackdrop.current = false
+        if (startedOnBackdrop && event.target === ref.current) onClose()
       }}
       className={cx(
         'tk-card tk-card--accent m-auto w-full p-0 text-fg backdrop:bg-black/55',
