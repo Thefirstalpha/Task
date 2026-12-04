@@ -375,6 +375,10 @@ describe('assistant IA (bulle & briefing)', () => {
           reminder({ repeat: 'interval', interval_minutes: 2 }),
           reminder({ at: '2026-11-25 15:00' }),
           reminder({ task_id: '019abcde-0000-7000-8000-00000000ffff', project_id: P1 }),
+          reminder({ title: 'Rappel : DNS privé' }),
+          reminder({ title: "Rappelle-moi d'appeler Paul" }),
+          reminder({ title: 'Rappeler Paul' }),
+          reminder({ title: 'Rappel :' }),
           { kind: 'delete_reminder', reminder_id: R1 },
           { kind: 'delete_reminder', reminder_id: '019abcde-0000-7000-8000-00000000eeee' },
         ],
@@ -397,6 +401,11 @@ describe('assistant IA (bulle & briefing)', () => {
       // Répétition partie dans le passé : reprise à l'occurrence suivante (15 h).
       expect.objectContaining({ at: '2026-11-25T15:00', repeat: 'interval', intervalMinutes: 120 }),
       expect.objectContaining({ taskId: null, projectId: P1 }),
+      // Préfixe « Rappel » redondant retiré du titre, sans toucher au verbe « Rappeler ».
+      expect.objectContaining({ title: 'DNS privé' }),
+      expect.objectContaining({ title: 'Appeler Paul' }),
+      expect.objectContaining({ title: 'Rappeler Paul' }),
+      expect.objectContaining({ title: 'Rappel :' }),
       { kind: 'delete_reminder', reminderId: R1 },
     ])
 
@@ -467,5 +476,6 @@ describe('assistant IA (bulle & briefing)', () => {
     expect(prompt.user).toContain('heure locale : 14:10')
     expect(prompt.user).toContain(`"id":"${R1}"`)
     expect(prompt.system).toContain('create_reminder')
+    expect(prompt.system).toContain('sans commencer par « Rappel »')
   })
 })
