@@ -163,7 +163,10 @@ test('M1 + M2 : base SQLCipher chiffrée, projets, transverse, notes Riche/MD et
   await expect(page.getByText('Répondre à Yannick')).toBeVisible()
 
   // 2. Créer un projet et consigner un fait daté dans son historique
-  await page.getByRole('link', { name: 'Projets', exact: true }).click()
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Projets', exact: true })
+    .click()
   await page.getByRole('button', { name: 'Nouveau projet' }).click()
   await page.getByLabel('Nom du projet').fill('Migration IAM')
   await page.getByLabel('Code court (optionnel)').fill('IAM')
@@ -199,7 +202,10 @@ test('M1 + M2 : base SQLCipher chiffrée, projets, transverse, notes Riche/MD et
   await expect(page.getByText('Note enregistrée.')).toBeVisible()
 
   // 4. Terminer la tâche dans le projet et vérifier l'historique unifié
-  await page.getByRole('link', { name: 'Projets', exact: true }).click()
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Projets', exact: true })
+    .click()
   await page.getByRole('link', { name: /Migration IAM/ }).click()
   await page.getByRole('radio', { name: /^Tâches \(/ }).click()
   await expect(page.getByText('Activer MFA admin')).toBeVisible()
@@ -277,7 +283,10 @@ test('M4 : ingestion .eml avec pièce jointe locale, doublon et découpage manue
   const page = first.page
 
   // Préparer un projet cible
-  await page.getByRole('link', { name: 'Projets', exact: true }).click()
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Projets', exact: true })
+    .click()
   await page.getByRole('button', { name: 'Nouveau projet' }).click()
   await page.getByLabel('Nom du projet').fill('Refonte Portail')
   await page.getByRole('button', { name: 'Créer le projet' }).click()
@@ -752,7 +761,10 @@ test('Documentation structurée par projet : sommaire hiérarchique, proposition
     await expect(page.getByText('Connexion réussie.')).toBeVisible()
 
     // 2. Ouvrir le projet -> onglet Documentation -> créer une page et une sous-page
-    await page.getByRole('link', { name: 'Projets', exact: true }).click()
+    await page
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('link', { name: 'Projets', exact: true })
+      .click()
     await page.getByRole('link', { name: /Atlas Data/ }).click()
     await page.getByRole('radio', { name: /Documentation/ }).click()
 
@@ -881,7 +893,10 @@ test('Assistant IA latéral : message immédiat, indicateur de réflexion, Markd
     await expect(page.getByText('Connexion réussie.')).toBeVisible()
 
     // Ouvrir le projet -> ancrer l'assistant à droite -> redimensionner
-    await page.getByRole('link', { name: 'Projets', exact: true }).click()
+    await page
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('link', { name: 'Projets', exact: true })
+      .click()
     await page.getByRole('link', { name: /Network IA Experience/ }).click()
     await page.getByRole('button', { name: 'Ouvrir la bulle IA' }).click()
     await page.getByRole('button', { name: 'Ancrer à droite' }).click()
