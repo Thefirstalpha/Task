@@ -46,6 +46,8 @@ describe('AiAnalysisPanel', () => {
         testConnection: async () => Promise.resolve({ ok: true }),
         analyzeSource: async () => Promise.resolve({ ok: true, splitCount: 1 }),
         extractSource: async () => Promise.resolve({ ok: true, itemCount: 0 }),
+        planSourceImpact: async () =>
+          Promise.resolve({ ok: false as const, reason: 'disabled' as const }),
         planChatAction: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         generateBriefing: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         proposeProjectDocs: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
@@ -175,8 +177,15 @@ describe('AiAnalysisPanel', () => {
     expect(await screen.findByText(/1 sujet proposé par claude-sonnet-4-5/)).toBeInTheDocument()
     expect(screen.getByText('Clôturer : Attendre retour Paul')).toBeInTheDocument()
 
+    // Validation principale : classement + post-actions (ADR-028).
     fireEvent.click(screen.getByRole('button', { name: /Valider la proposition \(1 sujet\)/ }))
     await waitFor(() => expect(commitMock).toHaveBeenCalledTimes(1))
     expect(onCommitted).toHaveBeenCalledTimes(1)
+    expect(onCommitted.mock.calls[0]?.[2]).toBe(true)
+
+    // Validation secondaire : classement seul.
+    fireEvent.click(screen.getByRole('button', { name: 'Valider sans post-action' }))
+    await waitFor(() => expect(commitMock).toHaveBeenCalledTimes(2))
+    expect(onCommitted.mock.calls[1]?.[2]).toBe(false)
   })
 })

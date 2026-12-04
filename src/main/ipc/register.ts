@@ -146,6 +146,9 @@ export function registerIpcHandlers({
   handle(IPC_CHANNELS.aiExtractSource, aiAnalyzeInputSchema, ({ sourceId }) =>
     ai.extractSource(sourceId),
   )
+  handle(IPC_CHANNELS.aiPlanSourceImpact, aiAnalyzeInputSchema, ({ sourceId }) =>
+    ai.planSourceImpact(sourceId),
+  )
   handle(IPC_CHANNELS.aiPlanChatAction, aiChatPromptSchema, ({ message, history, context }) =>
     ai.planChatAction(message, context, history),
   )

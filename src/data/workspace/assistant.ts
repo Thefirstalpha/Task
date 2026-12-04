@@ -101,6 +101,7 @@ export function applyAiChatOperations(
   completedTaskIds: string[]
   createdDocPageIds: string[]
   updatedDocPageIds: string[]
+  updatedTaskIds: string[]
 }> {
   for (const op of operations) {
     if (op.kind === 'add_project_event' && !projectExists(db, op.projectId)) {
@@ -122,7 +123,7 @@ export function applyAiChatOperations(
       const exists = db.prepare('SELECT 1 FROM project_doc_page WHERE id = ?').get(op.pageId)
       if (!exists) return fail('invalid-reference')
     }
-    if (op.kind === 'complete_task') {
+    if (op.kind === 'complete_task' || op.kind === 'update_task') {
       const exists = db.prepare('SELECT 1 FROM task WHERE id = ?').get(op.taskId)
       if (!exists) return fail('invalid-reference')
     }
@@ -140,6 +141,7 @@ export function applyAiChatOperations(
   const completedTaskIds: string[] = []
   const createdDocPageIds: string[] = []
   const updatedDocPageIds: string[] = []
+  const updatedTaskIds: string[] = []
 
   try {
     db.transaction(() => {
@@ -224,6 +226,31 @@ export function applyAiChatOperations(
           ).run(op.title, op.bodyMarkdown, now, op.pageId)
           updatedDocPageIds.push(op.pageId)
           if (row?.project_id) touchedProjects.add(row.project_id)
+        } else if (op.kind === 'update_task') {
+          const sets: string[] = []
+          const params: unknown[] = []
+          const set = (column: string, value: unknown) => {
+            sets.push(`${column} = ?`)
+            params.push(value)
+          }
+          if (op.title !== undefined) set('title', op.title)
+          if (op.description !== undefined) set('description', op.description)
+          if (op.priority !== undefined) set('priority', op.priority)
+          if (op.columnStatus !== undefined) set('column_status', op.columnStatus)
+          if (op.dueDate !== undefined) {
+            // Effacer la date efface l'heure ; une heure n'accompagne qu'une date (ADR-020).
+            set('due_date', op.dueDate)
+            set('due_time', op.dueDate ? (op.dueTime ?? null) : null)
+          }
+          if (sets.length === 0) continue
+          set('updated_at', now)
+          const info = db
+            .prepare(`UPDATE task SET ${sets.join(', ')} WHERE id = ? AND column_status != 'done'`)
+            .run(...params, op.taskId)
+          if (info.changes > 0) updatedTaskIds.push(op.taskId)
+          const row = db.prepare('SELECT project_id FROM task WHERE id = ?').get(op.taskId) as
+            { project_id: string | null } | undefined
+          if (row?.project_id) touchedProjects.add(row.project_id)
         }
       }
 
@@ -257,6 +284,7 @@ export function applyAiChatOperations(
       completedTaskIds,
       createdDocPageIds,
       updatedDocPageIds,
+      updatedTaskIds,
     })
   } catch (error) {
     return mapSqliteError(error)

@@ -4,6 +4,7 @@ import {
   aiChatOperationSchema,
   aiDocPageOperationSchema,
   aiDocProposalSchema,
+  aiImpactPlanSchema,
   aiProposalSchema,
 } from '../ai/schemas'
 import { sourceExtractSchema } from '../ai/extract'
@@ -325,7 +326,17 @@ export const WORKSPACE_INPUTS = {
     keepMonths: z.number().int().min(1).max(120).nullable(),
   }),
   aiChatApply: z.strictObject({
-    operations: z.array(aiChatOperationSchema).min(1).max(20),
+    operations: z.array(aiChatOperationSchema).min(1).max(30),
+  }),
+  sourceImpactGet: z.strictObject({
+    sourceId: idSchema,
+  }),
+  sourceImpactSave: z.strictObject({
+    sourceId: idSchema,
+    plan: aiImpactPlanSchema,
+  }),
+  sourceImpactDelete: z.strictObject({
+    sourceId: idSchema,
   }),
   projectDocsList: z.strictObject({
     projectId: idSchema,

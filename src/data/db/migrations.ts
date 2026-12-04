@@ -11,6 +11,7 @@ import { SCHEMA_V9 } from './schema-v9'
 import { SCHEMA_V10 } from './schema-v10'
 import { SCHEMA_V11 } from './schema-v11'
 import { SCHEMA_V12 } from './schema-v12'
+import { SCHEMA_V13 } from './schema-v13'
 
 export interface Migration {
   version: number
@@ -44,6 +45,7 @@ export const MIGRATIONS: readonly Migration[] = [
     up: SCHEMA_V11,
   },
   { version: 12, name: 'fiche d’extraction structurée des sources', up: SCHEMA_V12 },
+  { version: 13, name: 'post-actions proposées après validation d’une source', up: SCHEMA_V13 },
 ]
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0

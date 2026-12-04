@@ -2,6 +2,7 @@
  * Contrat du domaine Workspace : une méthode = un canal IPC = une fonction preload (`window.task.workspace`).
  */
 import type {
+  AiChatPlan,
   AiDocProposal,
   AiProposal,
   AiUsageSummary,
@@ -91,7 +92,11 @@ export interface WorkspaceOutputs {
     completedTaskIds: string[]
     createdDocPageIds: string[]
     updatedDocPageIds: string[]
+    updatedTaskIds: string[]
   }
+  sourceImpactGet: AiChatPlan | null
+  sourceImpactSave: null
+  sourceImpactDelete: null
   projectDocsList: ProjectDocPageSummary[]
   projectDocGet: ProjectDocPageSummary
   projectDocRevisionsList: ProjectDocRevision[]
@@ -159,6 +164,9 @@ export const WORKSPACE_METHODS = [
   'aiUsageSummary',
   'aiUsagePurge',
   'aiChatApply',
+  'sourceImpactGet',
+  'sourceImpactSave',
+  'sourceImpactDelete',
   'projectDocsList',
   'projectDocGet',
   'projectDocRevisionsList',
@@ -198,6 +206,7 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'briefingsList',
   'taskRemindersList',
   'aiUsageSummary',
+  'sourceImpactGet',
   'projectDocsList',
   'projectDocGet',
   'projectDocRevisionsList',

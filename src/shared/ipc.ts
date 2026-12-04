@@ -1,6 +1,7 @@
 import type {
   AiAnalyzeOutcome,
   AiExtractOutcome,
+  AiImpactOutcome,
   AiBriefingOutcome,
   AiReformatOutcome,
   AiChatMessage,
@@ -53,6 +54,7 @@ export const IPC_CHANNELS = {
   aiTestConnection: 'task:ai:test-connection',
   aiAnalyzeSource: 'task:ai:analyze-source',
   aiExtractSource: 'task:ai:extract-source',
+  aiPlanSourceImpact: 'task:ai:plan-source-impact',
   aiPlanChatAction: 'task:ai:plan-chat',
   aiGenerateBriefing: 'task:ai:generate-briefing',
   aiProposeProjectDocs: 'task:ai:propose-project-docs',
@@ -199,6 +201,7 @@ export interface TaskApi {
     testConnection(): Promise<AiTestOutcome>
     analyzeSource(input: { sourceId: string }): Promise<AiAnalyzeOutcome>
     extractSource(input: { sourceId: string }): Promise<AiExtractOutcome>
+    planSourceImpact(input: { sourceId: string }): Promise<AiImpactOutcome>
     planChatAction(input: {
       message: string
       history?: AiChatMessage[]

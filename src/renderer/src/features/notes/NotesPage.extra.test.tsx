@@ -50,6 +50,8 @@ describe('NotesPage editing & AI reformat', () => {
         testConnection: async () => Promise.resolve({ ok: true }),
         analyzeSource: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         extractSource: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
+        planSourceImpact: async () =>
+          Promise.resolve({ ok: false as const, reason: 'disabled' as const }),
         planChatAction: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         generateBriefing: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         proposeProjectDocs: async () => Promise.resolve({ ok: false, reason: 'disabled' }),

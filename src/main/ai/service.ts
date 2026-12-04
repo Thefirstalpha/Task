@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type {
   AiAnalyzeOutcome,
   AiExtractOutcome,
+  AiImpactOutcome,
   AiBriefingOutcome,
   AiChatMessage,
   AiChatPageContext,
@@ -56,6 +57,7 @@ import type { ReminderCandidate } from '../reminders/reminder-rules'
 import type { AiConfigStore } from './config-store'
 import { buildProjectDocsPrompt, resolveProjectDocProposal } from './docs'
 import { buildExtractPrompt, resolveAiExtract } from './extract'
+import { buildImpactPrompt, IMPACT_MAX_PROJECTS, resolveImpactPlan } from './impact'
 import { buildLocalExtract } from '@shared/ai/extract'
 import {
   buildAnalysisPrompt,
@@ -379,6 +381,79 @@ export class AiService {
       unwrap(await this.vault.workspace('sourceExtractSave', { sourceId, extract }))
       logger.info(`[IA] Structuration terminée (${extract.items.length} élément(s)).`)
       return { ok: true, itemCount: extract.items.length }
+    } catch (error) {
+      return { ok: false, ...AiService.failureOf(error) }
+    }
+  }
+
+  /**
+   * Post-actions d'une source validée (ADR-028) : répercussions proposées sur la documentation,
+   * les tâches et les notes des projets où elle a été classée. La proposition est enregistrée
+   * pour relecture ; rien n'est appliqué ici.
+   */
+  async planSourceImpact(sourceId: string): Promise<AiImpactOutcome> {
+    try {
+      if (this.vault.status().state !== 'ready') throw new AiClientError('vault-unavailable')
+      const view = this.checkReady()
+      const [sourceRes, extractRes, linkedRes] = await Promise.all([
+        this.vault.workspace('sourceGet', { id: sourceId }),
+        this.vault.workspace('sourceExtractGet', { sourceId }),
+        this.vault.workspace('sourceEventsList', { sourceId }),
+      ])
+      const source: SourceItemSummary = unwrap(sourceRes)
+      const recorded = unwrap(linkedRes)
+      const projectIds = [...new Set(recorded.map((event) => event.projectId))].slice(
+        0,
+        IMPACT_MAX_PROJECTS,
+      )
+      // Classée hors projet (tâche transverse) : pas de documentation ni de suivi à répercuter.
+      if (projectIds.length === 0) return { ok: true, operationCount: 0, saved: false }
+
+      const knownDocPageIds = new Set<string>()
+      const projects = (
+        await Promise.all(projectIds.map((id) => this.loadProjectDetail(id, knownDocPageIds)))
+      ).filter((project): project is ActiveProjectChatDetail => project !== null)
+      const context = await this.buildContext()
+      const text = [
+        source.rawText,
+        ...source.attachments
+          .filter((attachment) => attachment.extractedText.trim() !== '')
+          .map(
+            (attachment) =>
+              `--- Pièce jointe : ${attachment.filename} ---\n${attachment.extractedText}`,
+          ),
+      ].join('\n\n')
+      const prompts = buildImpactPrompt({
+        today: todayIsoDate(),
+        source: { title: source.title, kind: source.kind, occurredAt: source.occurredAt, text },
+        extract: extractRes.ok ? extractRes.value : null,
+        projects,
+        recorded,
+      })
+      const credential = await this.resolveCredential(view)
+      const answer = await callMessages({
+        fetchImpl: this.fetchImpl,
+        onUsage: (usage) => this.recordUsage('analysis', view, usage),
+        provider: view.provider,
+        authMode: view.authMode,
+        baseUrl: view.baseUrl,
+        model: view.model,
+        credential,
+        system: prompts.system,
+        user: prompts.user,
+        maxTokens: CHAT_MAX_OUTPUT_TOKENS,
+        timeoutMs: CHAT_TIMEOUT_MS,
+        jsonMode: true,
+      })
+      const plan = resolveImpactPlan(extractJsonObject(answer), context, projects, {
+        model: view.model,
+        generatedAt: new Date().toISOString(),
+      })
+      if (!plan) throw new AiClientError('invalid-output')
+
+      unwrap(await this.vault.workspace('sourceImpactSave', { sourceId, plan }))
+      logger.info(`[IA] Post-actions proposées (${plan.operations.length} opération(s)).`)
+      return { ok: true, operationCount: plan.operations.length, saved: true }
     } catch (error) {
       return { ok: false, ...AiService.failureOf(error) }
     }

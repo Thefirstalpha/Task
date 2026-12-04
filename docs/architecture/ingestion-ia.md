@@ -18,6 +18,8 @@ flowchart TD
   G --> I["File de validation humaine (Boîte d'ingestion)"]
   H --> I
   I -- "Validation / correction manuelle" --> J["Écriture atomique : SourceItem + ProjectEvent(s) + Task(s) créées/clôturées"]
+  J -- "« Valider » (et non « sans post-action »)" --> K["Post-actions IA : documentation, tâches, notes des projets concernés"]
+  K -- "Relecture, sélection" --> L["Application atomique (aiChatApply)"]
 ```
 
 ### Entrées supportées (M4)
@@ -47,6 +49,8 @@ Lors de l'analyse d'une source, le process `main` fournit au modèle un contexte
    - propose d'ajouter une entrée de mise à jour dans l'historique du projet ;
    - identifie les **tâches ouvertes potentiellement résolues** par cette réponse et propose de les cocher comme terminées (`close_task_ids[]`).
 
+**Post-actions.** Le bouton principal « Valider » enregistre le classement puis demande à l'IA ses répercussions sur les projets concernés : mise à jour ou création de pages de documentation, modification, création ou clôture de tâches, notes. La proposition est enregistrée et relue opération par opération (diff des pages) avant application. « Valider sans post-action » enregistre seulement le classement ([ADR-028](decisions.md)).
+
 **Réanalyse.** Une source déjà classée peut être réanalysée à tout moment (boîte d'ingestion, ou lien « Relancer l'analyse » depuis un événement de l'historique). Le modèle reçoit les événements déjà issus de la source et ne propose que ce qui manque ou a changé ; la validation ajoute sans rien supprimer ([ADR-027](decisions.md)).
 
 **Règle absolue : validation humaine avant application.** La boîte d'ingestion présente chaque proposition sous forme de cartes modifiables (changer le projet cible, fusionner ou modifier un split, décocher une tâche créée ou clôturée, ajouter un axe transverse) avant le clic sur **Valider**.
@@ -70,7 +74,7 @@ Accessible depuis n'importe quel écran (bouton discret ou raccourci clavier), l
 Fonctionnement sûr (modèle « plan d'actions validable ») :
 
 1. L'IA reçoit la demande + l'index des projets et tâches ouvertes. Si elle a besoin de plus, elle appelle des outils en lecture seule (jusqu'à 3 tours) : détails d'un projet, recherche, notes autonomes, événement complet (`get_event`) et **source d'origine complète** (`get_source`, texte et pièces jointes lus par morceaux). Un événement issu d'une ingestion n'est qu'un résumé : pour toute analyse fondée sur un document, l'assistant lit la source ([ADR-024](decisions.md)).
-2. Elle ne modifie **jamais** la base directement : elle retourne une liste structurée d'opérations proposées (`add_project_event`, `complete_task`, `create_task`, `update_task`, `create_note`).
+2. Elle ne modifie **jamais** la base directement : elle retourne une liste structurée d'opérations proposées (`add_project_event`, `complete_task`, `create_task`, `update_task`, `create_note`, `create_doc_page`, `update_doc_page`).
 3. La bulle affiche un **récapitulatif visuel des modifications proposées** (quel projet sera mis à jour, quelle tâche sera clôturée).
 4. L'utilisateur clique sur **Appliquer** (ou ajuste/annule).
 

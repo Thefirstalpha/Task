@@ -30,6 +30,8 @@ function setup(analyzeSource: () => Promise<{ ok: true; splitCount: number }>) {
       getConfig: async () => ({ ...(await base.ai.getConfig()), enabled: true, ready: true }),
       analyzeSource,
       extractSource: async () => Promise.resolve({ ok: true, itemCount: 0 }),
+      planSourceImpact: async () =>
+        Promise.resolve({ ok: false as const, reason: 'disabled' as const }),
     },
     workspace: new Proxy(
       {},

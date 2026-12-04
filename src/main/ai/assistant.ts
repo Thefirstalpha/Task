@@ -1,9 +1,10 @@
 import { z } from 'zod'
-import type {
-  AiChatMessage,
-  AiChatOperation,
-  AiChatPageContext,
-  AiChatPlan,
+import {
+  UPDATABLE_TASK_STATUSES,
+  type AiChatMessage,
+  type AiChatOperation,
+  type AiChatPageContext,
+  type AiChatPlan,
 } from '@shared/ai/model'
 import { isValidIsoDate, isValidIsoTime } from '@shared/dates'
 import type { SourceExtract } from '@shared/ai/extract'
@@ -169,7 +170,8 @@ Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour ni bloc Markd
     {"kind": "create_task", "project_id": "<id projet ou null>", "title": "...", "description": "...", "priority": "low|medium|high|urgent", "due_date": "AAAA-MM-JJ ou null", "due_time": "HH:MM ou null (heure limite locale, seulement si l'utilisateur en parle)"},
     {"kind": "create_note", "project_id": "<id projet ou null>", "title": "...", "body_markdown": "..."},
     {"kind": "create_doc_page", "project_id": "<id projet>", "parent_id": "<id page parente ou null>", "title": "...", "body_markdown": "..."},
-    {"kind": "update_doc_page", "page_id": "<id page documentation existante>", "title": "...", "body_markdown": "..."}
+    {"kind": "update_doc_page", "page_id": "<id page documentation existante>", "title": "...", "body_markdown": "..."},
+    {"kind": "update_task", "task_id": "<id tâche ouverte>", "title": "... (facultatif)", "description": "... (facultatif)", "priority": "low|medium|high|urgent (facultatif)", "column_status": "todo|in_progress|waiting (facultatif)", "due_date": "AAAA-MM-JJ ou null pour effacer (facultatif)", "due_time": "HH:MM (facultatif, avec due_date)"}
   ]
 }
 Règles strictes :
@@ -345,7 +347,41 @@ const rawOpSchema = z.discriminatedUnion('kind', [
     title: shortText(200),
     body_markdown: shortText(200_000),
   }),
+  z.object({
+    kind: z.literal('update_task'),
+    task_id: z.string().catch(''),
+    title: z.string().optional().catch(undefined),
+    description: z.string().optional().catch(undefined),
+    priority: z.enum(TASK_PRIORITIES).optional().catch(undefined),
+    column_status: z.enum(UPDATABLE_TASK_STATUSES).optional().catch(undefined),
+    due_date: z.string().nullable().optional().catch(undefined),
+    due_time: z.string().nullable().optional().catch(undefined),
+  }),
 ])
+
+type RawUpdateTask = Extract<z.infer<typeof rawOpSchema>, { kind: 'update_task' }>
+
+/** Ne garde que les champs valides d'une modification de tâche ; `null` si rien ne change. */
+function resolveUpdateTask(
+  data: RawUpdateTask,
+): Extract<AiChatOperation, { kind: 'update_task' }> | null {
+  const op: Extract<AiChatOperation, { kind: 'update_task' }> = {
+    kind: 'update_task',
+    taskId: data.task_id,
+  }
+  const title = data.title?.trim().slice(0, 200)
+  if (title) op.title = title
+  if (data.description !== undefined) op.description = data.description.trim().slice(0, 5_000)
+  if (data.priority) op.priority = data.priority
+  if (data.column_status) op.columnStatus = data.column_status
+  if (data.due_date === null) {
+    op.dueDate = null
+  } else if (data.due_date && isValidIsoDate(data.due_date)) {
+    op.dueDate = data.due_date
+    if (data.due_time && isValidIsoTime(data.due_time)) op.dueTime = data.due_time
+  }
+  return Object.keys(op).length > 2 ? op : null
+}
 
 const rawToolCallSchema = z.discriminatedUnion('tool', [
   z.object({
@@ -425,7 +461,7 @@ export function resolveChatPlan(
   const taskIds = new Set(context.openTasks.map((t) => t.id))
   const operations: AiChatOperation[] = []
 
-  for (const candidate of parsed.data.operations.slice(0, 20)) {
+  for (const candidate of parsed.data.operations.slice(0, 30)) {
     const op = rawOpSchema.safeParse(candidate)
     if (!op.success) continue
     const data = op.data
@@ -481,6 +517,10 @@ export function resolveChatPlan(
         title: data.title,
         bodyMarkdown: data.body_markdown,
       })
+    } else if (data.kind === 'update_task') {
+      if (!taskIds.has(data.task_id)) continue
+      const update = resolveUpdateTask(data)
+      if (update) operations.push(update)
     } else {
       if (!data.title || !knownDocPageIds?.has(data.page_id)) continue
       operations.push({

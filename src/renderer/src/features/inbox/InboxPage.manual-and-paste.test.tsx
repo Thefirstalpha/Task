@@ -54,6 +54,8 @@ describe('InboxPage paste, filters & AI analyze', () => {
         testConnection: async () => Promise.resolve({ ok: true }),
         analyzeSource,
         extractSource: async () => Promise.resolve({ ok: true as const, itemCount: 0 }),
+        planSourceImpact: async () =>
+          Promise.resolve({ ok: false as const, reason: 'disabled' as const }),
         planChatAction: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         generateBriefing: async () => Promise.resolve({ ok: false, reason: 'disabled' }),
         proposeProjectDocs: async () => Promise.resolve({ ok: false, reason: 'disabled' }),

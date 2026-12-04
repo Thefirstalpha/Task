@@ -32,7 +32,7 @@ interface AiAnalysisPanelProps {
   source: SourceItemSummary
   projects: readonly ProjectSummary[]
   topics: readonly TransverseTopicSummary[]
-  onCommitted: (message: string, links: CommitLinks) => void
+  onCommitted: (message: string, links: CommitLinks, postActions: boolean) => void
 }
 
 /**
@@ -150,6 +150,7 @@ export function AiAnalysisPanel({ source, projects, topics, onCommitted }: AiAna
           projects={projects}
           topics={topics}
           openTasks={tasksQuery.data}
+          aiReady={config.ready}
           onCommitted={onCommitted}
           onReject={() => void discard.mutateAsync({ sourceId: source.id })}
         />
@@ -239,8 +240,10 @@ interface AiReviewFormProps {
   projects: readonly ProjectSummary[]
   topics: readonly TransverseTopicSummary[]
   openTasks: readonly TaskSummary[]
-  onCommitted: (message: string, links: CommitLinks) => void
+  onCommitted: (message: string, links: CommitLinks, postActions: boolean) => void
   onReject: () => void
+  /** IA prête : la validation principale déclenche aussi les post-actions (ADR-028). */
+  aiReady: boolean
 }
 
 function AiReviewForm({
@@ -251,6 +254,7 @@ function AiReviewForm({
   openTasks,
   onCommitted,
   onReject,
+  aiReady,
 }: AiReviewFormProps) {
   const t = useT()
   const commit = useWorkspaceMutation('sourceCommitManual')
@@ -289,8 +293,7 @@ function AiReviewForm({
   }
   const canSubmit = included.length > 0 && included.every(isDraftValid)
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
+  const submit = async (postActions: boolean) => {
     if (!canSubmit) return
     setError(null)
     const participants = source.participants.slice(0, 50)
@@ -361,6 +364,7 @@ function AiReviewForm({
       onCommitted(
         `Proposition IA validée : ${result.projectIds.length} projet(s) créé(s), ${result.eventIds.length} événement(s), ${result.noteIds.length} note(s), ${result.taskIds.length} tâche(s) créée(s), ${result.closedTaskIds.length} tâche(s) clôturée(s).`,
         links,
+        postActions,
       )
     } catch (caught) {
       setError(t.errors[workspaceErrorCode(caught)])
@@ -368,7 +372,13 @@ function AiReviewForm({
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="grid gap-4">
+    <form
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault()
+        void submit(aiReady)
+      }}
+      className="grid gap-4"
+    >
       <p className="flex items-center gap-2 text-xs text-fg-2">
         <Bot size={14} aria-hidden className="text-violet" />
         {proposal.splits.length} sujet{proposal.splits.length > 1 ? 's' : ''} proposé
@@ -647,10 +657,32 @@ function AiReviewForm({
           <Trash2 size={14} aria-hidden />
           Rejeter la proposition
         </Button>
-        <Button type="submit" variant="primary" disabled={!canSubmit || commit.isPending}>
-          <Check size={15} aria-hidden />
-          Valider la proposition ({included.length} sujet{included.length > 1 ? 's' : ''})
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {aiReady ? (
+            <Button
+              variant="ghost"
+              className="text-muted"
+              disabled={!canSubmit || commit.isPending}
+              title="Enregistre le classement sans proposer de mise à jour de la documentation ni des tâches."
+              onClick={() => void submit(false)}
+            >
+              Valider sans post-action
+            </Button>
+          ) : null}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!canSubmit || commit.isPending}
+            title={
+              aiReady
+                ? 'Enregistre le classement puis propose les répercussions sur la documentation et les tâches.'
+                : undefined
+            }
+          >
+            <Check size={15} aria-hidden />
+            Valider la proposition ({included.length} sujet{included.length > 1 ? 's' : ''})
+          </Button>
+        </div>
       </div>
     </form>
   )

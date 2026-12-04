@@ -23,6 +23,7 @@ import {
   updateProjectDoc,
 } from './docs'
 import { getSourceExtract, saveSourceExtract } from './extract'
+import { deleteSourceImpact, getSourceImpact, saveSourceImpact } from './impact'
 import { searchWorkspace } from './search'
 import {
   createProjectEvent,
@@ -109,6 +110,9 @@ const HANDLERS: HandlerMap = {
   aiUsageSummary: (db) => summarizeAiUsage(db),
   aiUsagePurge: (db, input) => purgeAiUsage(db, input),
   aiChatApply: (db, input) => applyAiChatOperations(db, input),
+  sourceImpactGet: (db, input) => getSourceImpact(db, input),
+  sourceImpactSave: (db, input) => saveSourceImpact(db, input),
+  sourceImpactDelete: (db, input) => deleteSourceImpact(db, input),
   projectDocsList: (db, input) => listProjectDocs(db, input),
   projectDocGet: (db, input) => getProjectDoc(db, input),
   projectDocRevisionsList: (db, input) => listProjectDocRevisions(db, input),

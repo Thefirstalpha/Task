@@ -261,3 +261,16 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - L'analyse d'une source non « à classer » reçoit ces événements dans `<deja_enregistre>` (30 au plus, contenu coupé à 800 caractères, balises neutralisées) et la consigne de ne proposer que ce qui manque ou a changé.
   - Rien n'est supprimé ni remplacé : ce que l'utilisateur valide s'ajoute à l'existant, après la revue habituelle.
 - **Conséquences** : une source peut être reprise à tout moment sans perdre l'historique. Le dédoublonnage repose sur le modèle et sur la revue humaine, pas sur une règle stricte : un doublon reste possible si l'utilisateur le valide. Un événement saisi à la main (sans source) n'a rien à réanalyser.
+
+## ADR-028 — Post-actions à la validation d'une source : répercussions proposées puis relues
+
+- **Statut** : acceptée (2026-12-04). Met en œuvre le second volet de l'ADR-025.
+- **Contexte** : classer une source créait un événement et des tâches, sans rien changer d'autre dans le projet. Un backlog, un planning ou un compte-rendu doivent aussi faire évoluer la documentation et le suivi des tâches.
+- **Décision** :
+  - Deux boutons dans la revue IA comme dans le classement manuel. « Valider la proposition » / « Valider le classement » (bouton principal) enregistre puis demande les post-actions. « Valider sans post-action » (bouton discret) enregistre seulement. Sans IA configurée, seul le bouton principal existe et n'appelle pas l'IA.
+  - `AiService.planSourceImpact` étudie au plus 3 projets, ceux des événements issus de la source. Il transmet la source (40 000 caractères), sa fiche structurée, les événements déjà créés, la documentation (8 000 caractères par page) et les tâches ouvertes de ces projets. Une source classée hors projet ne déclenche aucun appel.
+  - Le modèle répond avec le format d'opérations de la bulle IA : `update_doc_page` (page entière), `create_doc_page`, `create_task`, `update_task`, `complete_task`, `create_note`, et un résumé qui justifie chaque opération par la source. `add_project_event` est écarté (déjà créé à la validation). Les identifiants sont limités aux projets étudiés, à leurs pages et à leurs tâches ouvertes. 20 opérations au plus.
+  - Nouvelle opération `update_task` (bulle et post-actions) : titre, description, priorité, statut hors « terminé », échéance (`null` l'efface, l'heure n'accompagne qu'une date). Une tâche terminée n'est jamais modifiée.
+  - La proposition est enregistrée (`source_impact`, schéma v13) : elle survit à une navigation et à un redémarrage. La carte « Répercussions » de la source affiche le résumé, chaque opération à cocher et le diff des pages modifiées. « Appliquer la sélection » passe par `aiChatApply` (transaction unique), « Écarter » supprime la proposition. Sur une source déjà classée, « Proposer les répercussions » relance l'étude.
+  - Consommation comptée sous « analysis ».
+- **Conséquences** : valider une source peut mettre à jour la documentation et les tâches en un clic, toujours après relecture. La validation principale coûte un appel IA de plus (jusqu'à 16 000 tokens de réponse). Une page réécrite entière par l'IA peut perdre du contenu : le diff le montre avant application, et l'historique des versions (ADR-017) permet de le retrouver.

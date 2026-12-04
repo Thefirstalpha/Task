@@ -341,7 +341,8 @@ test('M4 : ingestion .eml avec pièce jointe locale, doublon et découpage manue
   await page.getByPlaceholder('Action 1…').fill('Répondre à Yannick')
   await page.getByRole('button', { name: /Valider le classement \(2 sujets\)/ }).click()
 
-  await expect(page.getByText(/Enregistré : 1 événement\(s\)/)).toBeVisible()
+  // La source reste affichée après validation (post-actions, ADR-028) : on vise le bandeau.
+  await expect(page.getByRole('status').getByText(/Enregistré : 1 événement\(s\)/)).toBeVisible()
 
   // Revoir la source archivée depuis l'historique unifié du projet
   await page.getByRole('link', { name: 'Ouvrir le projet' }).first().click()

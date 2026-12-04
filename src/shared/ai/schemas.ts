@@ -2,7 +2,13 @@ import { z } from 'zod'
 import { isValidIsoDate, isValidIsoTime } from '../dates'
 import { EVENT_TYPES, TASK_PRIORITIES } from '../workspace/model'
 import { UUID_PATTERN } from '../uuid'
-import { AI_AUTH_MODES, AI_HELPER_SOURCES, AI_LIMITS, AI_PROVIDERS } from './model'
+import {
+  AI_AUTH_MODES,
+  AI_HELPER_SOURCES,
+  AI_LIMITS,
+  AI_PROVIDERS,
+  UPDATABLE_TASK_STATUSES,
+} from './model'
 
 const idSchema = z.string().regex(UUID_PATTERN)
 const isoDateSchema = z.string().refine(isValidIsoDate)
@@ -120,7 +126,28 @@ export const aiChatOperationSchema = z.discriminatedUnion('kind', [
     title: z.string().trim().min(1).max(200),
     bodyMarkdown: z.string().max(200_000),
   }),
+  z
+    .strictObject({
+      kind: z.literal('update_task'),
+      taskId: idSchema,
+      title: z.string().trim().min(1).max(200).optional(),
+      description: z.string().max(5_000).optional(),
+      priority: z.enum(TASK_PRIORITIES).optional(),
+      columnStatus: z.enum(UPDATABLE_TASK_STATUSES).optional(),
+      dueDate: isoDateSchema.nullable().optional(),
+      dueTime: isoTimeSchema.nullable().optional(),
+    })
+    // Une heure n'a de sens qu'avec une date fournie dans la même opération.
+    .refine((op) => op.dueTime == null || typeof op.dueDate === 'string'),
 ])
+
+/** Proposition de post-actions d'une source (ADR-028), enregistrée jusqu'à application ou rejet. */
+export const aiImpactPlanSchema = z.strictObject({
+  model: z.string().max(100),
+  generatedAt: z.string().max(40),
+  summary: z.string().max(8_000),
+  operations: z.array(aiChatOperationSchema).max(30),
+})
 
 export const aiProposalSchema = z.strictObject({
   model: z.string().max(100),

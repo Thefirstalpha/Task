@@ -334,4 +334,115 @@ describe('AiService tool calls & image analysis', () => {
     expect(await svc.extractSource('s1')).toMatchObject({ ok: false, reason: 'empty-source' })
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('propose et enregistre les post-actions d’une source classée dans un projet', async () => {
+    const P1 = '019abcde-0000-7000-8000-000000000001'
+    const T1 = '019abcde-0000-7000-8000-000000000011'
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      anthropicText(
+        JSON.stringify({
+          summary: '- Lot 1 décalé au 15 janvier',
+          operations: [
+            { kind: 'update_task', task_id: T1, due_date: '2027-01-15' },
+            { kind: 'add_project_event', project_id: P1, title: 'Doublon' },
+          ],
+        }),
+      ),
+    )
+    const saved: unknown[] = []
+    const workspace = vi.fn(async (method: string, input?: unknown) => {
+      await Promise.resolve()
+      switch (method) {
+        case 'sourceGet':
+          return {
+            ok: true,
+            value: {
+              id: 's1',
+              kind: 'email',
+              title: 'Planning',
+              occurredAt: '2026-12-02',
+              rawText: 'Le lot 1 glisse au 15 janvier.',
+              attachments: [],
+            },
+          }
+        case 'sourceExtractGet':
+          return { ok: false, error: 'not-found' }
+        case 'sourceEventsList':
+          return {
+            ok: true,
+            value: [
+              {
+                id: 'e1',
+                projectId: P1,
+                projectName: 'DDI',
+                eventType: 'email',
+                occurredAt: '2026-12-02',
+                title: 'Décalage',
+                content: '',
+              },
+            ],
+          }
+        case 'projectGet':
+          return { ok: true, value: { id: P1, name: 'DDI', code: 'DDI', description: '' } }
+        case 'projectsList':
+          return {
+            ok: true,
+            value: [{ id: P1, name: 'DDI', code: 'DDI', aliases: [], description: '' }],
+          }
+        case 'tasksList':
+          return {
+            ok: true,
+            value: [
+              {
+                id: T1,
+                title: 'Livrer le lot 1',
+                projectId: P1,
+                columnStatus: 'todo',
+                priority: 'medium',
+                dueDate: '2026-12-20',
+                waitingOn: '',
+                description: '',
+              },
+            ],
+          }
+        case 'sourceImpactSave':
+          saved.push(input)
+          return { ok: true, value: null }
+        default:
+          return { ok: true, value: [] }
+      }
+    })
+    const svc = new AiService({
+      config: configStore,
+      vault: {
+        status: () => ({ state: 'ready' as const, encrypted: true, backend: 'dpapi' as const }),
+        workspace,
+      } as never,
+      fetchImpl: fetchMock,
+    })
+
+    expect(await svc.planSourceImpact('s1')).toEqual({ ok: true, operationCount: 1, saved: true })
+    expect(saved[0]).toMatchObject({
+      sourceId: 's1',
+      plan: { operations: [{ kind: 'update_task', taskId: T1, dueDate: '2027-01-15' }] },
+    })
+  })
+
+  it('ne sollicite pas l’IA pour une source classée hors projet', async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+    const svc = new AiService({
+      config: configStore,
+      vault: {
+        status: () => ({ state: 'ready' as const, encrypted: true, backend: 'dpapi' as const }),
+        workspace: vi.fn(async (method: string) => {
+          await Promise.resolve()
+          if (method === 'sourceGet') return { ok: true, value: { id: 's1', attachments: [] } }
+          return { ok: true, value: [] }
+        }),
+      } as never,
+      fetchImpl: fetchMock,
+    })
+    expect(await svc.planSourceImpact('s1')).toEqual({ ok: true, operationCount: 0, saved: false })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
 })

@@ -1,4 +1,4 @@
-import type { EventType, TaskPriority } from '../workspace/model'
+import type { EventType, TaskColumnStatus, TaskPriority } from '../workspace/model'
 
 export const AI_PROVIDERS = ['anthropic', 'google'] as const
 export type AiProvider = (typeof AI_PROVIDERS)[number]
@@ -163,6 +163,22 @@ export type AiChatOperation =
       title: string
       bodyMarkdown: string
     }
+  | {
+      /** Modification d'une tâche ouverte : seuls les champs présents changent. */
+      kind: 'update_task'
+      taskId: string
+      title?: string
+      description?: string
+      priority?: TaskPriority
+      /** Statut hors `done` (terminer une tâche passe par `complete_task`). */
+      columnStatus?: Exclude<TaskColumnStatus, 'done'>
+      /** `null` efface l'échéance (et l'heure). */
+      dueDate?: string | null
+      dueTime?: string | null
+    }
+
+/** Statuts qu'une opération `update_task` peut fixer. */
+export const UPDATABLE_TASK_STATUSES = ['todo', 'in_progress', 'waiting'] as const
 
 export interface AiChatMessage {
   role: 'user' | 'assistant'
@@ -185,6 +201,15 @@ export interface AiChatPlan {
 
 export type AiChatPlanOutcome =
   { ok: true; plan: AiChatPlan } | { ok: false; reason: AiFailureReason; detail?: string }
+
+/**
+ * Post-actions d'une source validée (ADR-028) : répercussions proposées sur la documentation, les
+ * tâches et les notes des projets concernés. `operationCount` vaut 0 si rien n'est justifié ;
+ * `saved` est faux quand aucune proposition n'a été enregistrée (source sans projet).
+ */
+export type AiImpactOutcome =
+  | { ok: true; operationCount: number; saved: boolean }
+  | { ok: false; reason: AiFailureReason; detail?: string }
 
 export interface DailyBriefingSummary {
   id: string

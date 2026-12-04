@@ -28,12 +28,14 @@ import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
 import { useT } from '../../i18n'
+import { useAiConfig } from '../../lib/ai'
 import { getApi } from '../../lib/api'
 import { cx } from '../../lib/cx'
 import { queryClient, useWorkspaceMutation, useWorkspaceQuery } from '../../lib/workspace'
 import { AiAnalysisPanel } from './AiReviewCard'
 import { SourceAttachmentsView } from './SourceAttachmentsView'
 import { SourceExtractView } from './SourceExtractView'
+import { SourceImpactCard, type ImpactRunState } from './SourceImpactCard'
 
 type QueueFilter = SourceStatus | 'all'
 
@@ -151,6 +153,48 @@ export default function InboxPage() {
     () => (activeSourceId ? (allSources.find((s) => s.id === activeSourceId) ?? null) : null),
     [allSources, activeSourceId],
   )
+
+  const aiConfig = useAiConfig()
+  const aiReady = aiConfig?.ready === true
+  const [impactRuns, setImpactRuns] = useState<Record<string, ImpactRunState>>({})
+
+  /** Post-actions (ADR-028) : la proposition est enregistrée, et survit donc à une navigation. */
+  const requestImpact = async (sourceId: string) => {
+    const update = (state: ImpactRunState) =>
+      setImpactRuns((prev) => ({ ...prev, [sourceId]: state }))
+    update({ running: true, error: null, notice: null })
+    try {
+      const outcome = await getApi().ai.planSourceImpact({ sourceId })
+      if (!outcome.ok) {
+        const base = t.ai.errors[outcome.reason]
+        update({
+          running: false,
+          error: outcome.detail ? `${base} (${outcome.detail})` : base,
+          notice: null,
+        })
+      } else {
+        update({
+          running: false,
+          error: null,
+          notice: outcome.saved
+            ? null
+            : 'Source classée hors projet : aucune documentation ni suivi de projet à mettre à jour.',
+        })
+      }
+      await queryClient.invalidateQueries({ queryKey: ['workspace'] })
+    } catch {
+      update({ running: false, error: t.ai.errors['provider-error'], notice: null })
+    }
+  }
+
+  const handleCommitted =
+    (sourceId: string) =>
+    (text: string, links: { label: string; href: string }[], postActions: boolean) => {
+      setBanner({ tone: 'info', text, links })
+      // La source reste affichée pour suivre ses répercussions.
+      setSelectedId(sourceId)
+      if (postActions) void requestImpact(sourceId)
+    }
 
   const applyOutcomes = async (outcomes: readonly IngestionStageOutcome[]) => {
     const firstSuccess = outcomes.find((item) => item.ok)
@@ -445,7 +489,16 @@ export default function InboxPage() {
               source={selectedSource}
               projects={projects}
               topics={topics}
-              onCommitted={(text, links) => setBanner({ tone: 'info', text, links })}
+              onCommitted={handleCommitted(selectedSource.id)}
+            />
+
+            <SourceImpactCard
+              key={`impact-${selectedSource.id}`}
+              source={selectedSource}
+              projects={projects}
+              aiReady={aiReady}
+              run={impactRuns[selectedSource.id]}
+              onRequest={() => void requestImpact(selectedSource.id)}
             />
 
             <ManualSplitCard
@@ -453,7 +506,8 @@ export default function InboxPage() {
               source={selectedSource}
               projects={projects}
               topics={topics}
-              onCommitted={(text, links) => setBanner({ tone: 'info', text, links })}
+              aiReady={aiReady}
+              onCommitted={handleCommitted(selectedSource.id)}
             />
           </div>
         ) : (
@@ -473,12 +527,19 @@ function ManualSplitCard({
   source,
   projects,
   topics,
+  aiReady,
   onCommitted,
 }: {
   source: SourceItemSummary
   projects: readonly ProjectSummary[]
   topics: readonly TransverseTopicSummary[]
-  onCommitted: (message: string, links: { label: string; href: string }[]) => void
+  /** IA prête : la validation principale déclenche aussi les post-actions (ADR-028). */
+  aiReady: boolean
+  onCommitted: (
+    message: string,
+    links: { label: string; href: string }[],
+    postActions: boolean,
+  ) => void
 }) {
   const t = useT()
   const commitManual = useWorkspaceMutation('sourceCommitManual')
@@ -527,8 +588,7 @@ function ManualSplitCard({
     return hasEvent || hasNote || hasTask
   })
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault()
+  const handleSubmit = async (postActions: boolean) => {
     if (!canSubmit) return
 
     const result = await commitManual.mutateAsync({
@@ -593,6 +653,7 @@ function ManualSplitCard({
     onCommitted(
       `Enregistré : ${result.eventIds.length} événement(s), ${result.noteIds.length} note(s), ${result.taskIds.length} tâche(s).`,
       links,
+      postActions,
     )
   }
 
@@ -607,7 +668,13 @@ function ManualSplitCard({
         </Button>
       }
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="grid gap-4">
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault()
+          void handleSubmit(aiReady)
+        }}
+        className="grid gap-4"
+      >
         {fragments.map((frag, index) => {
           const isProjectSelected = frag.projectId !== ''
           return (
@@ -924,8 +991,28 @@ function ManualSplitCard({
           </div>
         ) : null}
 
-        <div className="flex justify-end">
-          <Button type="submit" variant="primary" disabled={!canSubmit || commitManual.isPending}>
+        <div className="flex flex-wrap justify-end gap-2">
+          {aiReady ? (
+            <Button
+              variant="ghost"
+              className="text-muted"
+              disabled={!canSubmit || commitManual.isPending}
+              title="Enregistre le classement sans proposer de mise à jour de la documentation ni des tâches."
+              onClick={() => void handleSubmit(false)}
+            >
+              Valider sans post-action
+            </Button>
+          ) : null}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!canSubmit || commitManual.isPending}
+            title={
+              aiReady
+                ? 'Enregistre le classement puis propose les répercussions sur la documentation et les tâches.'
+                : undefined
+            }
+          >
             <Check size={15} aria-hidden />
             Valider le classement ({fragments.length} sujet{fragments.length > 1 ? 's' : ''})
           </Button>
