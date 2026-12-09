@@ -41,20 +41,20 @@ Les données restent sur votre machine, dans une base **SQLCipher** déverrouill
 
 ## Fonctionnalités
 
-| Domaine                      | Ce que vous pouvez faire                                                                                                                                            |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Projets et transverses**   | Suivre des projets, des tâches et notes hors projet, et des axes transverses croisés (ex. « Sécurité »).                                                            |
-| **Ingestion**                | Glisser-déposer ou coller un e-mail Outlook, un document Word, un PDF, une image, un `.xlsx` ou un `.csv`. Les tableaux copiés depuis Excel gardent leurs colonnes. |
-| **Tri par l'IA**             | Extraction des faits datés et des actions attendues de vous, découpage des sujets mélangés, rattachement à un projet — toujours soumis à validation.                |
-| **Historique unifié**        | Frise chronologique par projet : événements datés, notes de réunion et tâches terminées, avec retour à la source.                                                   |
-| **Planification**            | Vue Kanban triable et vue liste globale. Heure limite optionnelle (« avant midi »), retards calculés à l'heure près.                                                |
-| **Rappels intelligents**     | Rappels horaires sur les tâches à finir vite. L'IA choisit les plus urgentes ; rien ne s'affiche pendant un partage d'écran Teams.                                  |
-| **Notes et documentation**   | Éditeur Riche ↔ Markdown, tableaux, liens cliquables, documentation hiérarchique avec historique des versions.                                                      |
-| **Reformatage par l'IA**     | Reformater une note ou un fait consigné avec le contexte du projet — proposition relue en diff, jamais enregistrée d'office.                                        |
-| **Briefing quotidien**       | Synthèse du jour générée à l'ouverture, et consultation des briefings précédents.                                                                                   |
-| **Bulle IA**                 | Pilotage en langage naturel (« j'ai terminé ceci, clôture la tâche et note l'avancement ») avec aperçu des actions.                                                 |
-| **Suivi de consommation IA** | Tokens et coût estimé, par jour, par mois, par fonctionnalité et par modèle.                                                                                        |
-| **Recherche**                | Recherche plein texte (SQLite FTS5) sur projets, notes, tâches, sources et documentation.                                                                           |
+| Domaine                      | Ce que vous pouvez faire                                                                                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Projets et transverses**   | Suivre des projets, des tâches et notes hors projet, et des axes transverses croisés (ex. « Sécurité »).                                                                                         |
+| **Ingestion**                | Glisser-déposer ou coller un e-mail Outlook, un document Word, une présentation PowerPoint, un PDF, une image, un `.xlsx` ou un `.csv`. Les tableaux copiés depuis Excel gardent leurs colonnes. |
+| **Tri par l'IA**             | Extraction des faits datés et des actions attendues de vous, découpage des sujets mélangés, rattachement à un projet — toujours soumis à validation.                                             |
+| **Historique unifié**        | Frise chronologique par projet : événements datés, notes de réunion et tâches terminées, avec retour à la source.                                                                                |
+| **Planification**            | Vue Kanban triable et vue liste globale. Heure limite optionnelle (« avant midi »), retards calculés à l'heure près.                                                                             |
+| **Rappels intelligents**     | Rappels horaires sur les tâches à finir vite. L'IA choisit les plus urgentes ; rien ne s'affiche pendant un partage d'écran Teams.                                                               |
+| **Notes et documentation**   | Éditeur Riche ↔ Markdown, tableaux, liens cliquables, documentation hiérarchique avec historique des versions.                                                                                   |
+| **Reformatage par l'IA**     | Reformater une note ou un fait consigné avec le contexte du projet — proposition relue en diff, jamais enregistrée d'office.                                                                     |
+| **Briefing quotidien**       | Synthèse du jour générée à l'ouverture, et consultation des briefings précédents.                                                                                                                |
+| **Bulle IA**                 | Pilotage en langage naturel (« j'ai terminé ceci, clôture la tâche et note l'avancement ») avec aperçu des actions.                                                                              |
+| **Suivi de consommation IA** | Tokens et coût estimé, par jour, par mois, par fonctionnalité et par modèle.                                                                                                                     |
+| **Recherche**                | Recherche plein texte (SQLite FTS5) sur projets, notes, tâches, sources et documentation.                                                                                                        |
 
 ## Démarrage rapide
 

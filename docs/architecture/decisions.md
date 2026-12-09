@@ -308,3 +308,15 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - Panneau « Propriétés » sur la page d'un projet et dans le détail d'une tâche. Les métadonnées cachées n'apparaissent que sur demande et peuvent être rendues visibles.
   - Agent IA : il voit toutes les propriétés, cachées comprises, du projet étudié et de ses tâches (bulle et post-actions). Il peut en proposer avec `set_property` (projet ou tâche, type, valeur, visibilité), validée comme les autres opérations et appliquée après confirmation, avec l'origine `ai`.
 - **Conséquences** : chaque projet peut porter ses propres informations structurées sans schéma imposé, et les répercussions d'une source peuvent les mettre à jour. Les propriétés des notes, événements et sources sont prévues par le modèle de données, mais pas encore éditables dans l'interface. Les propriétés ne sont pas encore indexées dans la recherche plein texte.
+
+## ADR-032 — Présentations PowerPoint `.pptx` : extraction locale sans dépendance
+
+- **Statut** : acceptée (2026-12-07). Étend l'ADR-022 aux présentations.
+- **Contexte** : des supports de comité, de cadrage ou de roadmap arrivent en `.pptx`, déposés seuls ou joints à un e-mail. Ils étaient refusés à l'import, et leur texte était absent des pièces jointes.
+- **Décision** :
+  - Le `.pptx` est lu avec le lecteur ZIP de `.docx` (mêmes bornes anti-zip-bomb, DOCTYPE retiré, aucun parser XML externe) ; aucune bibliothèque tierce n'est ajoutée (ADR-005).
+  - Une section Markdown par diapositive (500 au plus), dans l'ordre du diaporama (`sldIdLst`, repli sur l'ordre numérique des fichiers) : titre issu de l'espace réservé de titre, texte des autres formes, tableaux convertis en tableaux Markdown à leur place, puis **notes de l'orateur** (espace réservé « body » de la page de notes). Les champs automatiques (numéro, date) sont ignorés.
+  - Les diapositives masquées sont conservées et signalées « (masquée) » : elles portent souvent des annexes utiles.
+  - Le fichier est conservé localement comme les autres documents (ADR-011) et peut être rouvert avec l'application associée.
+  - Les formats binaires `.ppt` et les variantes à macros (`.pptm`) ne sont pas pris en charge.
+- **Conséquences** : le texte d'une présentation est analysable par l'IA et retrouvable dans la recherche des pièces jointes. Le texte contenu dans les images, graphiques et SmartArt n'est pas extrait.

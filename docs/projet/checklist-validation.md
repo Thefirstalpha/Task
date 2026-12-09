@@ -20,6 +20,12 @@
 - [ ] Glisser un `.xlsx` à 2 feuilles dans l'inbox : une section par feuille, avec ses tableaux.
 - [ ] Glisser un `.csv` point-virgule (export Excel français) : le tableau a les bonnes colonnes, les accents sont corrects.
 
+## Import `.pptx`
+
+- [ ] Glisser une présentation PowerPoint dans l'inbox : une section par diapositive, dans l'ordre du diaporama, avec les titres, les tableaux et les notes de l'orateur.
+- [ ] Une diapositive masquée apparaît avec la mention « (masquée) ».
+- [ ] Un e-mail avec un `.pptx` joint : le texte de la présentation est retrouvé dans la pièce jointe.
+
 ## Analyse d'image
 
 - [ ] Réglages → « Analyse des images par l'IA » désactivé (par défaut). Importer une capture d'un tableau, lancer l'analyse : un message explique que l'analyse des images est désactivée. Aucun résultat vide silencieux.

@@ -6,6 +6,7 @@ describe('ingestion/parse helpers & text payloads', () => {
     expect(isSupportedIngestionExtension('mail.eml')).toBe(true)
     expect(isSupportedIngestionExtension('doc.docx')).toBe(true)
     expect(isSupportedIngestionExtension('sheet.xlsx')).toBe(true)
+    expect(isSupportedIngestionExtension('Comité.PPTX')).toBe(true)
     expect(isSupportedIngestionExtension('exe.exe')).toBe(false)
     expect(inferMimeFromFilename('note.md')).toBe('text/markdown')
     expect(inferMimeFromFilename('table.csv')).toBe('text/csv')

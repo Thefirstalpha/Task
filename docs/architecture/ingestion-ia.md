@@ -26,7 +26,7 @@ flowchart TD
 
 - **E-mails Outlook Windows** : glisser-déposer depuis Outlook (ou fichier `.msg` / `.eml`), ou copier-coller du fil de mail.
 - **Teams & toute application** : collage texte brut ou HTML (nettoyé/converti en texte/Markdown sûr).
-- **Documents & PDF** : dépôt ou collage de `.pdf`, `.docx`, `.txt`, `.md` (extraction texte dans un processus isolé, avec **copie locale conservée** dans `%APPDATA%/Task/attachments/` pour consultation ultérieure — [ADR-011](decisions.md#adr-011--conservation-locale-dune-copie-des-fichiers-pdf-et-images-déposés)).
+- **Documents & PDF** : dépôt ou collage de `.pdf`, `.docx`, `.pptx`, `.txt`, `.md` (extraction texte dans un processus isolé, avec **copie locale conservée** dans `%APPDATA%/Task/attachments/` pour consultation ultérieure — [ADR-011](decisions.md#adr-011--conservation-locale-dune-copie-des-fichiers-pdf-et-images-déposés)).
 - **Images / captures d'écran** : collage direct depuis le presse-papiers (`Ctrl+V` d'une capture Teams ou schéma de tableau blanc) ou dépôt `.png` / `.jpg` — copie locale conservée et transmise à un modèle multimodal si supporté ou annotée manuellement (OCR local possible en complément).
 - **Repli manuel complet** : à tout moment (si aucun modèle n'est joignable ou si le sujet est trop spécifique), l'utilisateur peut choisir manuellement le projet cible, créer un projet, créer une note ou ajouter des tâches depuis l'aperçu de la source.
 

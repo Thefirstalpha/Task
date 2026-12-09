@@ -16,6 +16,7 @@ import {
 } from './html-sanitize'
 import { parseMsgBytes } from './msg'
 import { parsePdfBytes } from './pdf'
+import { parsePptxBytes } from './presentation'
 import type { ParserRequestPayload } from './protocol'
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
@@ -36,6 +37,8 @@ export function inferMimeFromFilename(
       return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     case '.xlsx':
       return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    case '.pptx':
+      return 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
     case '.csv':
       return 'text/csv'
     case '.txt':
@@ -84,6 +87,9 @@ async function extractAttachmentText(att: ParsedAttachment, depth: number): Prom
     }
     if (ext === '.xlsx') {
       return parseXlsxBytes(att.bytes).slice(0, 100_000)
+    }
+    if (ext === '.pptx') {
+      return parsePptxBytes(att.bytes).slice(0, 100_000)
     }
     if (ext === '.csv') {
       return parseCsvBytes(att.bytes).slice(0, 100_000)
@@ -233,6 +239,27 @@ export async function parseIngestedPayload(
     return {
       kind: 'document',
       title: fileName.replace(/\.docx$/i, '').slice(0, 200) || 'Document Word',
+      senderOrAuthor: '',
+      participants: [],
+      occurredAt: todayIsoDate(),
+      rawText: text.slice(0, 1_000_000),
+      externalRef: fileName.slice(0, 480),
+      attachments: [
+        {
+          filename: fileName.slice(0, 180),
+          mimeType: mime,
+          bytes,
+          extractedText: text.slice(0, 100_000),
+        },
+      ],
+    }
+  }
+
+  if (ext === '.pptx') {
+    const text = parsePptxBytes(bytes)
+    return {
+      kind: 'document',
+      title: fileName.replace(/\.pptx$/i, '').slice(0, 200) || 'Présentation PowerPoint',
       senderOrAuthor: '',
       participants: [],
       occurredAt: todayIsoDate(),

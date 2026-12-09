@@ -13,6 +13,7 @@ const SAFE_OPEN_EXTENSIONS = new Set([
   '.eml',
   '.pdf',
   '.docx',
+  '.pptx',
   '.txt',
   '.md',
   '.png',

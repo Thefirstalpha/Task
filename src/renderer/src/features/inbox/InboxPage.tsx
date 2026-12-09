@@ -97,7 +97,7 @@ function describeStageError(outcome: Extract<IngestionStageOutcome, { ok: false 
     case 'cancelled':
       return ''
     case 'invalid-file':
-      return 'Format de fichier non pris en charge (.msg, .eml, PDF, docx, txt, md ou image).'
+      return 'Format de fichier non pris en charge (.msg, .eml, PDF, docx, pptx, xlsx, csv, txt, md ou image).'
     case 'too-large':
       return 'Fichier trop volumineux (limite 32 Mo).'
     case 'empty':
@@ -302,7 +302,8 @@ export default function InboxPage() {
         <InboxIcon size={20} aria-hidden className="mb-1.5 text-pink" />
         <p className="text-sm font-medium text-fg">
           Glisse-dépose un e-mail Outlook (<code>.msg</code>, <code>.eml</code>), un PDF, un
-          document Word (<code>.docx</code>), une image ou un extrait Teams
+          document Word (<code>.docx</code>), une présentation PowerPoint (<code>.pptx</code>), une
+          image ou un extrait Teams
         </p>
         <p className="mt-1 text-xs text-muted">
           Une copie locale dédupliquée est archivée dans le coffre applicatif avant classement.
