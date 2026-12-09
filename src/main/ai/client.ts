@@ -110,6 +110,27 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+/** Motif d'arrêt de la génération (`stop_reason` Anthropic, `finishReason` Gemini). */
+export function extractStopReason(provider: AiProvider, body: unknown): string | null {
+  if (typeof body !== 'object' || body === null) return null
+  if (provider === 'google') {
+    const candidates = (body as { candidates?: unknown }).candidates
+    const first: unknown = Array.isArray(candidates) ? candidates[0] : null
+    const reason =
+      typeof first === 'object' && first !== null
+        ? (first as { finishReason?: unknown }).finishReason
+        : null
+    return typeof reason === 'string' ? reason : null
+  }
+  const reason = (body as { stop_reason?: unknown }).stop_reason
+  return typeof reason === 'string' ? reason : null
+}
+
+/** Vrai quand la réponse a été coupée faute de tokens de sortie (JSON souvent incomplet). */
+export function isTruncatedStop(stopReason: string | null): boolean {
+  return stopReason === 'max_tokens' || stopReason === 'MAX_TOKENS'
+}
+
 function extractAnthropicText(body: unknown): string {
   const content =
     typeof body === 'object' && body !== null ? (body as { content?: unknown }).content : null
@@ -249,20 +270,30 @@ export async function callMessages(request: MessagesRequest): Promise<string> {
   const fetchImpl = request.fetchImpl ?? fetch
   const retryDelays = request.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS
   const maxAttempts = retryDelays.length + 1
+  const timeoutMs = request.timeoutMs ?? 90_000
+  const startedAt = Date.now()
   let response: Response | null = null
+
+  // Tailles uniquement : le contenu des prompts n'est jamais journalisé.
+  logger.info(
+    `[IA] Appel ${provider} (${request.model}) : prompt ${request.system.length + request.user.length} car., ` +
+      `${request.images?.length ?? 0} image(s), max ${request.maxTokens} tokens, délai ${timeoutMs} ms.`,
+  )
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       response = await fetchImpl(endpoint, {
         method: 'POST',
         redirect: 'error',
-        signal: AbortSignal.timeout(request.timeoutMs ?? 90_000),
+        signal: AbortSignal.timeout(timeoutMs),
         headers,
         body: JSON.stringify(payload),
       })
     } catch (error) {
       const msg = error instanceof Error ? redact(error.message).slice(0, 200) : 'Erreur réseau'
-      logger.warn(`[IA] Échec réseau (${provider} · ${endpoint}) : ${msg}`)
+      logger.warn(
+        `[IA] Échec réseau (${provider} · ${endpoint}) après ${Date.now() - startedAt} ms : ${msg}`,
+      )
       throw new AiClientError('network', msg)
     }
 
@@ -286,7 +317,9 @@ export async function callMessages(request: MessagesRequest): Promise<string> {
       continue
     }
 
-    logger.warn(`[IA] ${provider} (${request.model}) sur ${endpoint} : ${detail}`)
+    logger.warn(
+      `[IA] ${provider} (${request.model}) sur ${endpoint} après ${Date.now() - startedAt} ms : ${detail}`,
+    )
     if (response.status === 401 || response.status === 403) {
       throw new AiClientError('unauthorized', detail)
     }
@@ -316,7 +349,26 @@ export async function callMessages(request: MessagesRequest): Promise<string> {
     }
   }
 
-  const text = provider === 'google' ? extractGoogleText(body) : extractAnthropicText(body)
+  const stopReason = extractStopReason(provider, body)
+  let text: string
+  try {
+    text = provider === 'google' ? extractGoogleText(body) : extractAnthropicText(body)
+  } catch (error) {
+    logger.warn(
+      `[IA] Réponse sans contenu texte exploitable de ${provider} (${request.model}, arrêt : ${stopReason ?? 'inconnu'}).`,
+    )
+    throw error
+  }
+  const tokens = usage ? `${usage.inputTokens} → ${usage.outputTokens} tokens` : 'tokens inconnus'
+  logger.info(
+    `[IA] Réponse ${provider} (${request.model}) en ${Date.now() - startedAt} ms : ` +
+      `${text.length} car., ${tokens}, arrêt : ${stopReason ?? 'inconnu'}.`,
+  )
+  if (isTruncatedStop(stopReason)) {
+    logger.warn(
+      `[IA] Réponse tronquée par ${provider} (${request.model}) : limite de ${request.maxTokens} tokens de sortie atteinte, le JSON risque d'être incomplet.`,
+    )
+  }
   if (!text.trim()) {
     logger.warn(`[IA] Réponse vide de ${provider} (${request.model}).`)
     throw new AiClientError('bad-response', 'Réponse textuelle vide')

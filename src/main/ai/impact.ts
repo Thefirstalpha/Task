@@ -7,6 +7,7 @@ import {
   resolveChatPlan,
   type ActiveProjectChatDetail,
 } from './assistant'
+import { DOC_PAGE_BODY_RULE } from './docs'
 import type { AnalysisContext } from './proposal'
 
 /** Texte de la source transmis aux post-actions (la fiche structurée l'accompagne). */
@@ -36,7 +37,7 @@ Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour ni bloc Markd
 Règles :
 - N'utilise QUE les project_id, task_id et page_id présents dans <projets>.
 - La validation vient d'enregistrer les éléments de <deja_enregistre> : ne les recrée pas. Ne propose aucun événement d'historique.
-- Documentation : intègre les informations durables de la source (périmètre, fonctionnalités, décisions, jalons, architecture, contacts) dans la page existante la plus pertinente avec update_doc_page, en renvoyant la page entière et sans rien perdre de son contenu actuel ; crée une page (create_doc_page) seulement si aucune ne convient. Pour une liste issue d'un tableau de la fiche, reprends ses lignes fidèlement (tableau Markdown ou liste groupée par catégorie).
+- Documentation : intègre les informations durables de la source (périmètre, fonctionnalités, décisions, jalons, architecture, contacts) dans la page existante la plus pertinente avec update_doc_page, en renvoyant la page entière et sans rien perdre de son contenu actuel ; crée une page (create_doc_page) seulement si aucune ne convient. Pour une liste issue d'un tableau de la fiche, reprends ses lignes fidèlement (tableau Markdown ou liste groupée par catégorie). ${DOC_PAGE_BODY_RULE}
 - Tâches : update_task si la source change l'échéance, la priorité, le statut ou la description d'une tâche existante (seulement les champs modifiés) ; complete_task si la source montre qu'une tâche est faite ; create_task seulement pour une action attendue de l'utilisateur qui n'est pas déjà suivie.
 - Propriétés : pose avec set_property les informations structurées que la source établit pour un projet ou une tâche (date de mise en production, responsable, budget, statut, lien de référence…), en reprenant une clé existante de "proprietes" quand elle convient. "visible" pour une information utile à l'utilisateur, "hidden" pour une métadonnée de suivi.
 - Fidélité : n'invente rien qui ne soit pas dans la source. Mieux vaut aucune opération qu'une opération douteuse.

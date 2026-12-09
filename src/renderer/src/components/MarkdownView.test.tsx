@@ -29,6 +29,27 @@ describe('MarkdownView', () => {
     expect(screen.getByText('local')).toHaveAttribute('title', 'http://intra/page')
   })
 
+  it('en variante document, rend de vrais titres et numérote les listes', () => {
+    render(
+      <MarkdownView
+        variant="document"
+        content={[
+          '# Vue d’ensemble',
+          '',
+          '1. Premier',
+          '2. Second',
+          '',
+          'Texte',
+          '',
+          '1. Nouvelle liste',
+        ].join('\n')}
+      />,
+    )
+    expect(screen.getByRole('heading', { level: 2, name: 'Vue d’ensemble' })).toBeInTheDocument()
+    expect(screen.getAllByText('1.')).toHaveLength(2)
+    expect(screen.getByText('2.')).toBeInTheDocument()
+  })
+
   it('affiche les tableaux Markdown sous forme de tableau', () => {
     render(
       <MarkdownView

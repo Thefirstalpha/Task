@@ -78,7 +78,9 @@ describe('ProjectDocsView', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Architecture')).toBeInTheDocument()
+      // Page affichée en lecture par défaut : titre et contenu rendus, pas de champ d'édition.
+      expect(screen.getByRole('heading', { name: 'Architecture' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Vue globale' })).toBeInTheDocument()
       expect(screen.getByText(/Ajout section déploiement/i)).toBeInTheDocument()
     })
 

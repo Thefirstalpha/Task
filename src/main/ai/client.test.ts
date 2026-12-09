@@ -7,7 +7,9 @@ import {
   googleGenerateEndpoint,
   messagesEndpoint,
   parseBaseUrl,
+  extractStopReason,
   extractUsage,
+  isTruncatedStop,
 } from './client'
 
 interface Seen {
@@ -48,6 +50,18 @@ describe('client API Messages', () => {
     if (!addr) throw new Error('Adresse serveur indisponible')
     return { baseUrl: `http://127.0.0.1:${addr.port}`, seen }
   }
+
+  it('lit le motif d’arrêt et détecte une réponse tronquée faute de tokens', () => {
+    expect(extractStopReason('anthropic', { stop_reason: 'max_tokens' })).toBe('max_tokens')
+    expect(extractStopReason('google', { candidates: [{ finishReason: 'MAX_TOKENS' }] })).toBe(
+      'MAX_TOKENS',
+    )
+    expect(extractStopReason('anthropic', {})).toBeNull()
+    expect(isTruncatedStop('max_tokens')).toBe(true)
+    expect(isTruncatedStop('MAX_TOKENS')).toBe(true)
+    expect(isTruncatedStop('end_turn')).toBe(false)
+    expect(isTruncatedStop(null)).toBe(false)
+  })
 
   it('n’accepte que HTTPS, ou HTTP vers la boucle locale', () => {
     expect(parseBaseUrl('https://api.anthropic.com')).not.toBeNull()

@@ -320,3 +320,15 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - Le fichier est conservé localement comme les autres documents (ADR-011) et peut être rouvert avec l'application associée.
   - Les formats binaires `.ppt` et les variantes à macros (`.pptm`) ne sont pas pris en charge.
 - **Conséquences** : le texte d'une présentation est analysable par l'IA et retrouvable dans la recherche des pièces jointes. Le texte contenu dans les images, graphiques et SmartArt n'est pas extrait.
+
+## ADR-033 — Journal de diagnostic : ce qui est tracé, sans contenu
+
+- **Statut** : acceptée (2026-12-09).
+- **Contexte** : un échec IA (par exemple « Impossible de générer une proposition IA ») n'apparaissait pas dans le journal. Les échecs « métier » renvoyés sous forme `{ ok: false }` ne passaient par aucun log, et une sortie IA rejetée ne disait pas pourquoi.
+- **Décision** :
+  - On journalise des **métadonnées**, jamais de contenu : fournisseur, modèle, tailles en caractères, nombre d'images, limite et consommation de tokens, durée, motif d'arrêt (`stop_reason` / `finishReason`), codes d'échec, chemins et règles de validation zod (`describeZodIssues`), clés de premier niveau d'un JSON rejeté. Les prompts, les réponses, les valeurs reçues et les messages d'exception du service de données ne sont pas journalisés. Le masquage `redact` s'applique toujours.
+  - Client IA : une ligne au départ et une à l'arrivée de chaque appel, et un avertissement quand la réponse est tronquée par la limite de tokens de sortie.
+  - Service IA : chaque échec est tracé avec l'opération concernée. Les échecs attendus (IA désactivée ou non configurée, source vide, images désactivées) le sont en `info`, les autres en `warn`. `invalid-output` porte un détail affiché à l'utilisateur (« réponse JSON illisible ou incomplète » ou « JSON non conforme au format attendu »).
+  - IPC : entrée invalide (chemins), résultat `{ ok: false }` (code), appel lent (≥ 1,5 s), exception (durée). Les appels réussis sont tracés en `debug`, donc seulement hors build packagé.
+  - Service de données : méthode inconnue, paramètres invalides (chemins), refus `ServiceError` (code), méthode lente (≥ 1 s).
+- **Conséquences** : la cause d’un échec se lit dans les journaux d’application (barre d’état) sans exposer de données confidentielles. Le journal reste local, avec une rotation à 1 Mo.

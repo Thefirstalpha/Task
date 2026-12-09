@@ -18,13 +18,13 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 
 ## B. Socle local, sécurité & chiffrement Windows
 
-| ID  | Fonctionnalité                                                                                      | Origine | Jalon cible | Statut |
-| --- | --------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
-| B01 | Isolation Electron stricte (`sandbox`, `contextIsolation`, protocole privé `app://`, CSP)           | Socle   | M0          | ✅     |
-| B02 | Base SQLite chiffrée (SQLCipher) déverrouillée automatiquement via session Windows (`safeStorage`)  | Besoin  | M1          | ✅     |
-| B03 | Sauvegardes locales et export complet (JSON / Markdown)                                             | Socle   | M1          | ✅     |
-| B04 | Assainissement strict des contenus HTML (Outlook, Teams) et isolation des parseurs PDF/documents    | Socle   | M4          | ✅     |
-| B05 | Politique stricte chaîne d'approvisionnement (`.npmrc`, `allowScripts`, délai 7 j) et logs expurgés | Besoin  | M0          | ✅     |
+| ID  | Fonctionnalité                                                                                                                                | Origine | Jalon cible | Statut |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
+| B01 | Isolation Electron stricte (`sandbox`, `contextIsolation`, protocole privé `app://`, CSP)                                                     | Socle   | M0          | ✅     |
+| B02 | Base SQLite chiffrée (SQLCipher) déverrouillée automatiquement via session Windows (`safeStorage`)                                            | Besoin  | M1          | ✅     |
+| B03 | Sauvegardes locales et export complet (JSON / Markdown)                                                                                       | Socle   | M1          | ✅     |
+| B04 | Assainissement strict des contenus HTML (Outlook, Teams) et isolation des parseurs PDF/documents                                              | Socle   | M4          | ✅     |
+| B05 | Politique stricte chaîne d'approvisionnement (`.npmrc`, `allowScripts`, délai 7 j), logs expurgés et journal de diagnostic (IA, IPC, données) | Besoin  | M0          | ✅     |
 
 ## C. Projets, transverses & historique
 
@@ -80,7 +80,7 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 | G01 | **Bulle / chat IA** pour automatiser des actions (ex. clôturer une tâche + noter l'avancement du projet) après confirmation                                                                                                                                         | Besoin  | M5 / M6     | ✅     |
 | G02 | **Briefing / résumé quotidien IA** : tâches du jour, échéances, points d'attention et relances                                                                                                                                                                      | Besoin  | M6          | ✅     |
 | G03 | Recherche plein texte (SQLite FTS5) sur projets, historiques, notes, tâches et sources                                                                                                                                                                              | Besoin  | M6          | ✅     |
-| G04 | Documentation structurée par projet façon OneNote (sommaire hiérarchique, éditeur Riche/Markdown, propositions IA validées)                                                                                                                                         | Besoin  | M6+         | ✅     |
+| G04 | Documentation structurée par projet façon OneNote (sommaire hiérarchique, lecture par défaut et éditeur Riche/Markdown à la demande, propositions IA validées)                                                                                                      | Besoin  | M6+         | ✅     |
 | G05 | Aperçu des modifications de documentation proposées par la bulle IA (diff ligne à ligne avant validation)                                                                                                                                                           | Besoin  | M6+         | ✅     |
 | G06 | Liens Markdown cliquables (notes, documentation, bulle IA) ouverts dans le navigateur système                                                                                                                                                                       | Besoin  | M6+         | ✅     |
 | G07 | Trace persistante dans le fil de la bulle IA des actions validées (opérations appliquées, bilan, actions non retenues)                                                                                                                                              | Besoin  | M6+         | ✅     |

@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import { describeZodIssues } from '@shared/zod-issues'
 import {
   isRpcRequest,
   ServiceError,
@@ -21,6 +22,9 @@ export function defineMethod<TSchema extends z.ZodType>(
 ): MethodDefinition {
   return { schema, run: run as (params: unknown) => unknown }
 }
+
+/** Au-delà, une méthode est signalée comme lente dans le journal. */
+const SLOW_METHOD_MS = 1_000
 
 export type ServiceLogger = (level: RpcLog['level'], message: string) => void
 
@@ -45,17 +49,28 @@ export function serveMethods(port: PortLike, methods: MethodTable, log: ServiceL
       reply({ kind: 'response', id: data.id, ok: false, code })
 
     const method = Object.hasOwn(methods, data.method) ? methods[data.method] : undefined
-    if (!method) return fail('UNKNOWN_METHOD')
+    if (!method) {
+      log('warn', `Méthode inconnue « ${data.method} ».`)
+      return fail('UNKNOWN_METHOD')
+    }
     const parsed = method.schema.safeParse(data.params)
     if (!parsed.success) {
-      log('warn', `Requête « ${data.method} » rejetée : paramètres invalides.`)
+      const issues = describeZodIssues(parsed.error)
+      log('warn', `Requête « ${data.method} » rejetée : paramètres invalides (${issues}).`)
       return fail('INVALID_REQUEST')
     }
+    const startedAt = Date.now()
     try {
       const result = await method.run(parsed.data)
+      const elapsed = Date.now() - startedAt
+      if (elapsed >= SLOW_METHOD_MS)
+        log('info', `Méthode « ${data.method} » lente (${elapsed} ms).`)
       reply({ kind: 'response', id: data.id, ok: true, result })
     } catch (error) {
-      if (error instanceof ServiceError) return fail(error.code)
+      if (error instanceof ServiceError) {
+        log('warn', `Méthode « ${data.method} » refusée : ${error.code}.`)
+        return fail(error.code)
+      }
       log('error', `Méthode « ${data.method} » en échec : ${describeError(error)}`)
       fail('INTERNAL_ERROR')
     }

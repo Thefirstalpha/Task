@@ -7,6 +7,7 @@ import {
   FolderPlus,
   History,
   Loader2,
+  Pencil,
   Sparkles,
   Trash2,
   TriangleAlert,
@@ -15,6 +16,7 @@ import {
 import { useMemo, useState } from 'react'
 import type { AiDocPageOperation, AiDocProposal } from '@shared/ai/model'
 import type { ProjectDocPageSummary } from '@shared/workspace/model'
+import { MarkdownView } from '../../components/MarkdownView'
 import { RichMarkdownEditor } from '../../components/RichMarkdownEditor'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -22,6 +24,7 @@ import { Card } from '../../components/ui/Card'
 import { DocHistoryDialog } from './DocHistoryDialog'
 import { useAiConfig } from '../../lib/ai'
 import { cx } from '../../lib/cx'
+import { useT } from '../../i18n'
 import { queryClient, useWorkspaceMutation, useWorkspaceQuery } from '../../lib/workspace'
 
 interface TreeNode {
@@ -83,6 +86,7 @@ export function ProjectDocsView({
   const docsQuery = useWorkspaceQuery('projectDocsList', { projectId })
   const proposalQuery = useWorkspaceQuery('projectDocProposalGet', { projectId })
   const aiConfig = useAiConfig()
+  const t = useT()
 
   const createDoc = useWorkspaceMutation('projectDocCreate')
   const updateDoc = useWorkspaceMutation('projectDocUpdate')
@@ -95,6 +99,8 @@ export function ProjectDocsView({
   const [generating, setGenerating] = useState(false)
   const [aiError, setAiError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
+  // Page tout juste créée : elle s'ouvre directement dans l'éditeur.
+  const [editOnOpenId, setEditOnOpenId] = useState<string | null>(null)
 
   const docs = useMemo(() => docsQuery.data ?? [], [docsQuery.data])
   const tree = useMemo(() => buildDocTree(docs), [docs])
@@ -133,6 +139,7 @@ export function ProjectDocsView({
       title: parentId ? 'Nouvelle sous-page' : 'Nouvelle page',
       bodyMarkdown: '',
     })
+    setEditOnOpenId(res.id)
     setSelectedDocId(res.id)
   }
 
@@ -162,7 +169,11 @@ export function ProjectDocsView({
     try {
       const outcome = await window.task.ai.proposeProjectDocs({ projectId })
       if (!outcome.ok) {
-        setAiError(outcome.detail ?? 'Impossible de générer une proposition IA.')
+        const base =
+          outcome.reason === 'invalid-output'
+            ? 'L’IA n’a pas produit de proposition de documentation exploitable.'
+            : t.ai.errors[outcome.reason]
+        setAiError(outcome.detail ? `${base} (${outcome.detail})` : base)
       } else {
         await queryClient.invalidateQueries({ queryKey: ['workspace', 'projectDocProposalGet'] })
       }
@@ -287,6 +298,7 @@ export function ProjectDocsView({
               key={activeDoc.id}
               page={activeDoc}
               allPages={docs}
+              initialEditing={activeDoc.id === editOnOpenId}
               saving={updateDoc.isPending}
               onSave={async (patch) => {
                 await updateDoc.mutateAsync({ id: activeDoc.id, ...patch })
@@ -425,19 +437,26 @@ function DocTreeBranch({
   )
 }
 
+/**
+ * Page de documentation : affichée en lecture (rendu Markdown) par défaut, l'éditeur ne
+ * s'ouvre qu'à la demande (bouton « Modifier ») ou pour une page tout juste créée.
+ */
 export function DocPageEditor({
   page,
   allPages,
+  initialEditing = false,
   saving,
   onSave,
   onConvertToTask,
 }: {
   page: ProjectDocPageSummary
   allPages: ProjectDocPageSummary[]
+  initialEditing?: boolean
   saving: boolean
   onSave: (patch: { title: string; parentId: string | null; bodyMarkdown: string }) => Promise<void>
   onConvertToTask: (title: string) => void
 }) {
+  const [editing, setEditing] = useState(initialEditing)
   const [title, setTitle] = useState(page.title)
   const [parentId, setParentId] = useState<string | null>(page.parentId)
   const [bodyMarkdown, setBodyMarkdown] = useState(page.bodyMarkdown)
@@ -482,6 +501,57 @@ export function DocPageEditor({
 
   const isDirty =
     title !== page.title || parentId !== page.parentId || bodyMarkdown !== page.bodyMarkdown
+
+  const finishEditing = async () => {
+    if (isDirty) {
+      if (!title.trim()) return
+      await onSave({ title: title.trim(), parentId, bodyMarkdown })
+    }
+    setEditing(false)
+  }
+
+  const cancelEditing = () => {
+    reloadFromPage()
+    setEditing(false)
+  }
+
+  const historyDialog = (
+    <DocHistoryDialog page={page} open={historyOpen} onClose={() => setHistoryOpen(false)} />
+  )
+
+  if (!editing) {
+    const parentTitle = page.parentId
+      ? allPages.find((candidate) => candidate.id === page.parentId)?.title
+      : undefined
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-0.5">
+            {parentTitle ? <p className="text-xs text-muted">{parentTitle}</p> : null}
+            <h2 className="text-lg font-semibold text-fg">{page.title}</h2>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              <Pencil size={14} aria-hidden />
+              Modifier
+            </Button>
+            <Button variant="ghost" onClick={() => setHistoryOpen(true)}>
+              <History size={14} aria-hidden />
+              Historique
+            </Button>
+          </div>
+        </div>
+        {historyDialog}
+        {page.bodyMarkdown.trim() ? (
+          <MarkdownView content={page.bodyMarkdown} variant="document" />
+        ) : (
+          <p className="text-sm text-muted">
+            Cette page est vide. Clique sur « Modifier » pour la rédiger.
+          </p>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-4">
@@ -532,12 +602,29 @@ export function DocPageEditor({
         >
           {saving ? 'Enregistrement…' : 'Enregistrer'}
         </Button>
+        <Button
+          variant="secondary"
+          disabled={saving || (isDirty && !title.trim())}
+          onClick={() => void finishEditing()}
+          title={
+            isDirty ? 'Enregistrer puis revenir à la lecture' : 'Revenir à la lecture de la page'
+          }
+        >
+          <BookOpen size={14} aria-hidden />
+          Terminer
+        </Button>
+        {isDirty ? (
+          <Button variant="ghost" disabled={saving} onClick={cancelEditing}>
+            <X size={14} aria-hidden />
+            Annuler
+          </Button>
+        ) : null}
         <Button variant="ghost" onClick={() => setHistoryOpen(true)}>
           <History size={14} aria-hidden />
           Historique
         </Button>
       </div>
-      <DocHistoryDialog page={page} open={historyOpen} onClose={() => setHistoryOpen(false)} />
+      {historyDialog}
 
       <RichMarkdownEditor
         value={bodyMarkdown}

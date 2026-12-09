@@ -1,5 +1,6 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { z } from 'zod'
+import { describeZodIssues } from '@shared/zod-issues'
 import type { IpcErrorCode } from '@shared/ipc'
 import { logger } from '../logger'
 
@@ -12,6 +13,19 @@ export class IpcError extends Error {
 }
 
 export type TrustedSenderCheck = (frameUrl: string) => boolean
+
+/** Au-delà, un appel IPC est signalé comme lent dans le journal. */
+const SLOW_CALL_MS = 1_500
+
+/** Code d'échec d'un résultat `{ ok: false, reason | error }`, sinon `null`. */
+export function failureCodeOf(result: unknown): string | null {
+  if (typeof result !== 'object' || result === null) return null
+  const outcome = result as { ok?: unknown; reason?: unknown; error?: unknown }
+  if (outcome.ok !== false) return null
+  if (typeof outcome.reason === 'string') return outcome.reason
+  if (typeof outcome.error === 'string') return outcome.error
+  return 'inconnu'
+}
 
 /**
  * Fabrique de handlers IPC sûrs :
@@ -33,13 +47,21 @@ export function createHandleFactory(isTrustedSender: TrustedSenderCheck) {
       }
       const parsed = schema.safeParse(payload)
       if (!parsed.success) {
-        logger.warn(`IPC « ${channel} » rejeté : entrée invalide.`)
+        const issues = describeZodIssues(parsed.error)
+        logger.warn(`IPC « ${channel} » rejeté : entrée invalide (${issues}).`)
         throw new IpcError('INVALID_INPUT')
       }
+      const startedAt = Date.now()
       try {
-        return await handler(parsed.data, event)
+        const result = await handler(parsed.data, event)
+        const elapsed = Date.now() - startedAt
+        const failure = failureCodeOf(result)
+        if (failure) logger.info(`IPC « ${channel} » terminé en échec (${failure}, ${elapsed} ms).`)
+        else if (elapsed >= SLOW_CALL_MS) logger.info(`IPC « ${channel} » lent (${elapsed} ms).`)
+        else logger.debug(`IPC « ${channel} » (${elapsed} ms).`)
+        return result
       } catch (error) {
-        logger.error(`IPC « ${channel} » en échec`, error)
+        logger.error(`IPC « ${channel} » en échec après ${Date.now() - startedAt} ms`, error)
         throw new IpcError('INTERNAL_ERROR')
       }
     })

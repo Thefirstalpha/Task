@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { buildProjectDocsPrompt, DOCS_SYSTEM_PROMPT, resolveProjectDocProposal } from './docs'
+import { CHAT_SYSTEM_PROMPT } from './assistant'
+import {
+  buildProjectDocsPrompt,
+  describeProjectDocProposalIssues,
+  DOC_PAGE_BODY_RULE,
+  DOCS_SYSTEM_PROMPT,
+  resolveProjectDocProposal,
+} from './docs'
+import { IMPACT_SYSTEM_PROMPT } from './impact'
 
 describe('IA documentation projet', () => {
   it('filtre les page_id inconnus et normalise les parent_id hors contexte', () => {
@@ -46,6 +54,17 @@ describe('IA documentation projet', () => {
     expect(resolved?.operations[0]).toMatchObject({ kind: 'update_page', pageId: 'page-1' })
     expect(resolved?.operations[1]).toMatchObject({ kind: 'create_page', parentId: 'page-1' })
     expect(resolved?.operations[2]).toMatchObject({ kind: 'create_page', parentId: null })
+    expect(resolved?.dropped).toBe(1)
+  })
+
+  it('décrit les motifs de rejet d’une proposition sans reprendre son contenu', () => {
+    expect(describeProjectDocProposalIssues({ summary: 'Ok', operations: [] })).toBeUndefined()
+    const issues = describeProjectDocProposalIssues({
+      summary: 'Ok',
+      operations: [{ kind: 'create_page', title: 'Confidentiel', reason: 'r' }],
+    })
+    expect(issues).toBe('operations.0.body_markdown : invalid_type')
+    expect(issues).not.toContain('Confidentiel')
   })
 
   it('construit un prompt contenant les pages existantes, tâches et événements', () => {
@@ -71,5 +90,13 @@ describe('IA documentation projet', () => {
     expect(DOCS_SYSTEM_PROMPT).toContain(
       "NE CRÉE JAMAIS de page ni de section résumant l'avancement",
     )
+  })
+
+  it('demande à chaque prompt de rédaction de ne pas répéter le titre en tête de page', () => {
+    for (const prompt of [DOCS_SYSTEM_PROMPT, CHAT_SYSTEM_PROMPT, IMPACT_SYSTEM_PROMPT]) {
+      expect(prompt).toContain(DOC_PAGE_BODY_RULE)
+    }
+    // Les exemples ne doivent plus suggérer un titre « # » en tête du contenu.
+    expect(DOCS_SYSTEM_PROMPT).not.toContain('"body_markdown": "#')
   })
 })

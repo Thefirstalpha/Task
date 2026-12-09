@@ -308,6 +308,10 @@ describe('AiService', () => {
 
     const docs = await svc.proposeProjectDocs('p1', 'Nouvelle doc')
     expect(docs.ok).toBe(true)
+    // Des pages complètes en JSON : la limite de 4096 tokens tronquait la réponse.
+    const docsBody = fetchMock.mock.calls[3]?.[1]?.body
+    if (typeof docsBody !== 'string') throw new Error('corps de requête attendu')
+    expect((JSON.parse(docsBody) as { max_tokens: number }).max_tokens).toBe(16_000)
 
     const chat = await svc.planChatAction('Où en est-on ?', { route: '/', projectId: 'p1' })
     expect(chat.ok).toBe(true)

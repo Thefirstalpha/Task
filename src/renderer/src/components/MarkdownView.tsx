@@ -87,20 +87,56 @@ export function MarkdownTableView({ text }: { text: string }) {
   )
 }
 
-/** Rendu sûr d'un document Markdown structuré (titres, listes, citations, code, inline). */
+const DOCUMENT_HEADING_CLASS: Record<1 | 2 | 3, string> = {
+  1: 'pt-3 text-xl font-semibold text-fg first:pt-0',
+  2: 'pt-3 text-lg font-semibold text-fg first:pt-0',
+  3: 'pt-2 text-base font-semibold text-fg first:pt-0',
+}
+
+/**
+ * Rendu sûr d'un document Markdown structuré (titres, listes, citations, code, inline).
+ * `compact` pour les aperçus (cartes, historique), `document` pour la lecture d'une page.
+ */
 export function MarkdownView({
   content,
   headingVariant = 'default',
+  variant = 'compact',
 }: {
   content: string
   headingVariant?: 'default' | 'accent'
+  variant?: 'compact' | 'document'
 }) {
   const blocks = useMemo(() => parseMarkdownToBlocks(content), [content])
+  const isDocument = variant === 'document'
+  // Numéro de chaque élément de liste numérotée, continu tant que la liste n'est pas interrompue.
+  const numbers = useMemo(() => {
+    const result = new Map<string, number>()
+    let current = 0
+    for (const block of blocks) {
+      current = block.type === 'numbered' ? current + 1 : 0
+      if (current > 0) result.set(block.id, current)
+    }
+    return result
+  }, [blocks])
   return (
-    <div className="space-y-1.5 text-xs leading-relaxed text-fg">
+    <div
+      className={
+        isDocument
+          ? 'space-y-2 text-sm leading-relaxed text-fg'
+          : 'space-y-1.5 text-xs leading-relaxed text-fg'
+      }
+    >
       {blocks.map((block) => {
         switch (block.type) {
           case 'heading':
+            if (isDocument) {
+              const Tag = block.level === 1 ? 'h2' : block.level === 2 ? 'h3' : 'h4'
+              return (
+                <Tag key={block.id} className={DOCUMENT_HEADING_CLASS[block.level]}>
+                  <InlineMarkdownText text={block.text} />
+                </Tag>
+              )
+            }
             return (
               <p
                 key={block.id}
@@ -117,7 +153,9 @@ export function MarkdownView({
           case 'numbered':
             return (
               <div key={block.id} className="flex gap-1.5 pl-1">
-                <span className="shrink-0 text-pink">•</span>
+                <span className="shrink-0 text-pink">
+                  {isDocument && block.type === 'numbered' ? `${numbers.get(block.id) ?? 1}.` : '•'}
+                </span>
                 <div className="min-w-0 flex-1">
                   <InlineMarkdownText text={block.text} />
                 </div>
@@ -145,7 +183,7 @@ export function MarkdownView({
             return (
               <pre
                 key={block.id}
-                className="overflow-x-auto rounded border border-border bg-surface-1 p-2 font-mono text-[11px]"
+                className={`overflow-x-auto rounded border border-border bg-surface-1 p-2 font-mono ${isDocument ? 'text-xs' : 'text-[11px]'}`}
               >
                 {block.text}
               </pre>

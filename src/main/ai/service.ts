@@ -56,7 +56,11 @@ import {
 } from './reminders'
 import type { ReminderCandidate } from '../reminders/reminder-rules'
 import type { AiConfigStore } from './config-store'
-import { buildProjectDocsPrompt, resolveProjectDocProposal } from './docs'
+import {
+  buildProjectDocsPrompt,
+  describeProjectDocProposalIssues,
+  resolveProjectDocProposal,
+} from './docs'
 import { buildExtractPrompt, resolveAiExtract } from './extract'
 import { buildImpactPrompt, IMPACT_MAX_PROJECTS, resolveImpactPlan } from './impact'
 import { buildLocalExtract } from '@shared/ai/extract'
@@ -82,13 +86,58 @@ interface AiServiceDependencies {
   isImageAnalysisEnabled?: () => boolean
 }
 
+const OP_ANALYZE = 'Analyse de source'
+const OP_EXTRACT = 'Structuration de source'
+const OP_IMPACT = 'Post-actions de source'
+const OP_CHAT = 'Assistant'
+const OP_BRIEFING = 'Briefing quotidien'
+const OP_REMINDERS = 'Rappels'
+const OP_REFORMAT = 'Reformulation de note'
+const OP_DOCS = 'Proposition de documentation'
+
 const MAX_IMAGES_PER_ANALYSIS = 4
-/** Réponse de la bulle IA : assez pour une page de documentation complète en JSON. */
+/** Réponse de la bulle IA et des propositions de documentation : des pages complètes en JSON. */
 const CHAT_MAX_OUTPUT_TOKENS = 16_000
 /** Une réponse longue prend plus que les 90 s par défaut du client. */
 const CHAT_TIMEOUT_MS = 180_000
 const IMAGE_ANALYSIS_HINT =
   'Les images jointes sont des captures de documents, souvent des tableaux. Lis-les, reproduis leur texte et leurs tableaux dans le contenu, puis analyse-les comme le reste de la source.'
+
+/** Échecs attendus (réglages, source vide) : journalisés en info, pas en avertissement. */
+const EXPECTED_FAILURES: ReadonlySet<AiFailureReason> = new Set([
+  'disabled',
+  'not-configured',
+  'empty-source',
+  'images-disabled',
+])
+
+/** Extrait l'objet JSON de la réponse ; journalise (sans contenu) pourquoi il est illisible. */
+function parseModelJson(answer: string, operation: string): unknown {
+  const parsed = extractJsonObject(answer)
+  if (parsed === null) {
+    const ending = answer.trimEnd().endsWith('}') ? '' : ', ne se termine pas par « } »'
+    logger.warn(
+      `[IA] ${operation} : aucun objet JSON lisible dans la réponse (${answer.length} car.${ending}).`,
+    )
+  }
+  return parsed
+}
+
+/** Erreur « sortie inexploitable » avec un détail lisible, journalisé sans contenu. */
+function invalidOutput(operation: string, raw: unknown, issues?: string): AiClientError {
+  if (raw === null)
+    return new AiClientError('invalid-output', 'réponse JSON illisible ou incomplète')
+  const keys =
+    typeof raw === 'object' && !Array.isArray(raw)
+      ? Object.keys(raw).slice(0, 10).join(', ')
+      : Array.isArray(raw)
+        ? 'tableau'
+        : typeof raw
+  logger.warn(
+    `[IA] ${operation} : JSON non conforme au format attendu (clés reçues : ${keys || 'aucune'})${issues ? ` — ${issues}` : ''}.`,
+  )
+  return new AiClientError('invalid-output', 'JSON non conforme au format attendu')
+}
 
 function unwrap<T>(result: WorkspaceResult<T>): T {
   if (!result.ok)
@@ -177,13 +226,20 @@ export class AiService {
     return view
   }
 
-  private static failureOf(error: unknown): { reason: AiFailureReason; detail?: string } {
+  /** Traduit l'erreur en motif d'échec et la journalise toujours (opération, motif, détail). */
+  private static failureOf(
+    error: unknown,
+    operation: string,
+  ): { reason: AiFailureReason; detail?: string } {
     if (error instanceof AiClientError) {
+      const line = `[IA] ${operation} en échec : ${error.reason}${error.detail ? ` — ${error.detail}` : ''}`
+      if (EXPECTED_FAILURES.has(error.reason)) logger.info(line)
+      else logger.warn(line)
       return error.detail
         ? { reason: error.reason, detail: error.detail }
         : { reason: error.reason }
     }
-    logger.error('Erreur inattendue du service IA', error)
+    logger.error(`[IA] ${operation} : erreur inattendue`, error)
     return { reason: 'provider-error' }
   }
 
@@ -210,7 +266,7 @@ export class AiService {
       logger.info(`[IA] Connexion réussie (${view.provider} · ${view.model}).`)
       return { ok: true }
     } catch (error) {
-      return { ok: false, ...AiService.failureOf(error) }
+      return { ok: false, ...AiService.failureOf(error, 'Test de connexion') }
     }
   }
 
@@ -324,19 +380,20 @@ export class AiService {
         jsonMode: true,
       })
 
+      const raw = parseModelJson(answer, OP_ANALYZE)
       const proposal: AiProposal | null = resolveProposal(
-        extractJsonObject(answer),
+        raw,
         context,
         { occurredAt: source.occurredAt },
         { model: view.model, generatedAt: new Date().toISOString() },
       )
-      if (!proposal) throw new AiClientError('invalid-output')
+      if (!proposal) throw invalidOutput(OP_ANALYZE, raw)
 
       unwrap(await this.vault.workspace('sourceAnalysisSave', { sourceId, proposal }))
       logger.info(`[IA] Analyse terminée (${view.provider} · ${proposal.splits.length} sujet(s)).`)
       return { ok: true, splitCount: proposal.splits.length }
     } catch (error) {
-      return { ok: false, ...AiService.failureOf(error) }
+      return { ok: false, ...AiService.failureOf(error, OP_ANALYZE) }
     }
   }
 
@@ -375,17 +432,18 @@ export class AiService {
         timeoutMs: CHAT_TIMEOUT_MS,
         jsonMode: true,
       })
-      const extract = resolveAiExtract(extractJsonObject(answer), local, {
+      const raw = parseModelJson(answer, OP_EXTRACT)
+      const extract = resolveAiExtract(raw, local, {
         model: view.model,
         generatedAt,
       })
-      if (!extract) throw new AiClientError('invalid-output')
+      if (!extract) throw invalidOutput(OP_EXTRACT, raw)
 
       unwrap(await this.vault.workspace('sourceExtractSave', { sourceId, extract }))
       logger.info(`[IA] Structuration terminée (${extract.items.length} élément(s)).`)
       return { ok: true, itemCount: extract.items.length }
     } catch (error) {
-      return { ok: false, ...AiService.failureOf(error) }
+      return { ok: false, ...AiService.failureOf(error, OP_EXTRACT) }
     }
   }
 
@@ -448,17 +506,18 @@ export class AiService {
         timeoutMs: CHAT_TIMEOUT_MS,
         jsonMode: true,
       })
-      const plan = resolveImpactPlan(extractJsonObject(answer), context, projects, {
+      const raw = parseModelJson(answer, OP_IMPACT)
+      const plan = resolveImpactPlan(raw, context, projects, {
         model: view.model,
         generatedAt: new Date().toISOString(),
       })
-      if (!plan) throw new AiClientError('invalid-output')
+      if (!plan) throw invalidOutput(OP_IMPACT, raw)
 
       unwrap(await this.vault.workspace('sourceImpactSave', { sourceId, plan }))
       logger.info(`[IA] Post-actions proposées (${plan.operations.length} opération(s)).`)
       return { ok: true, operationCount: plan.operations.length, saved: true }
     } catch (error) {
-      return { ok: false, ...AiService.failureOf(error) }
+      return { ok: false, ...AiService.failureOf(error, OP_IMPACT) }
     }
   }
 
@@ -572,11 +631,11 @@ export class AiService {
         generatedAt: new Date().toISOString(),
       }
       const plan = parseChatModelOutput(answer, context, meta, knownDocPageIds)
-      if (!plan) throw new AiClientError('invalid-output')
+      if (!plan) throw invalidOutput(OP_CHAT, parseModelJson(answer, OP_CHAT))
       logger.info(`[IA] Réponse assistant générée (${plan.operations.length} opération(s)).`)
       return { ok: true, plan }
     } catch (error) {
-      return { ok: false, ...AiService.failureOf(error) }
+      return { ok: false, ...AiService.failureOf(error, OP_CHAT) }
     }
   }
 
@@ -791,8 +850,9 @@ export class AiService {
       })
 
       const knownIds = new Set(openTasks.map((t) => t.id))
-      const resolved = resolveDailyBriefing(extractJsonObject(answer), knownIds)
-      if (!resolved) throw new AiClientError('invalid-output')
+      const raw = parseModelJson(answer, OP_BRIEFING)
+      const resolved = resolveDailyBriefing(raw, knownIds)
+      if (!resolved) throw invalidOutput(OP_BRIEFING, raw)
 
       const saved = unwrap(
         await this.vault.workspace('briefingSave', {
@@ -805,7 +865,7 @@ export class AiService {
       logger.info(`[IA] Briefing quotidien généré (${view.provider} · ${today}).`)
       return { ok: true, briefing: saved }
     } catch (error) {
-      return { ok: false, ...AiService.failureOf(error) }
+      return { ok: false, ...AiService.failureOf(error, OP_BRIEFING) }
     }
   }
 
@@ -835,14 +895,15 @@ export class AiService {
         jsonMode: true,
         onUsage: (usage) => this.recordUsage('reminders', view, usage),
       })
-      const items = resolveReminderItems(
-        extractJsonObject(answer),
-        new Set(candidates.map((c) => c.id)),
-      )
+      const raw = parseModelJson(answer, OP_REMINDERS)
+      const items = resolveReminderItems(raw, new Set(candidates.map((c) => c.id)))
       if (items) return items
+      invalidOutput(OP_REMINDERS, raw)
       logger.warn('[IA] Rappels : réponse inexploitable, repli local.')
     } catch (error) {
-      logger.warn(`[IA] Rappels : repli local (${AiService.failureOf(error).reason}).`)
+      logger.warn(
+        `[IA] Rappels : repli local (${AiService.failureOf(error, OP_REMINDERS).reason}).`,
+      )
     }
     return localReminderItems(candidates)
   }
@@ -881,11 +942,13 @@ export class AiService {
         maxTokens: 8192,
         jsonMode: true,
       })
-      const markdown = resolveReformattedNote(extractJsonObject(answer), input.bodyMarkdown)
-      if (!markdown) throw new AiClientError('invalid-output')
+      const raw = parseModelJson(answer, OP_REFORMAT)
+      const markdown = resolveReformattedNote(raw, input.bodyMarkdown)
+      if (!markdown) throw invalidOutput(OP_REFORMAT, raw)
+      logger.info(`[IA] Note reformulée (${markdown.length} car.).`)
       return { ok: true, markdown }
     } catch (error) {
-      return { ok: false, ...AiService.failureOf(error) }
+      return { ok: false, ...AiService.failureOf(error, OP_REFORMAT) }
     }
   }
 
@@ -932,6 +995,11 @@ export class AiService {
       const recentEvents = unwrap(eventsRes)
       const tasks = unwrap(tasksRes)
       const notes = unwrap(notesRes)
+      logger.info(
+        `[IA] ${OP_DOCS} demandée pour ${project.name} : ${existingPages.length} page(s), ` +
+          `${recentEvents.length} événement(s), ${tasks.length} tâche(s), ${notes.length} note(s)` +
+          `${triggerHint ? ', avec contexte déclencheur' : ''}.`,
+      )
 
       const prompts = buildProjectDocsPrompt({
         project: {
@@ -977,13 +1045,21 @@ export class AiService {
         credential,
         system: prompts.system,
         user: prompts.user,
-        maxTokens: 4096,
+        // Chaque opération porte le contenu complet d'une page : 4096 tokens tronquaient le JSON.
+        maxTokens: CHAT_MAX_OUTPUT_TOKENS,
+        timeoutMs: CHAT_TIMEOUT_MS,
         jsonMode: true,
       })
 
       const knownPageIds = new Set(existingPages.map((p) => p.id))
-      const resolved = resolveProjectDocProposal(extractJsonObject(answer), knownPageIds)
-      if (!resolved) throw new AiClientError('invalid-output')
+      const raw = parseModelJson(answer, OP_DOCS)
+      const resolved = resolveProjectDocProposal(raw, knownPageIds)
+      if (!resolved) throw invalidOutput(OP_DOCS, raw, describeProjectDocProposalIssues(raw))
+      if (resolved.dropped > 0) {
+        logger.warn(
+          `[IA] ${OP_DOCS} : ${resolved.dropped} mise(s) à jour ignorée(s) (page_id inconnu).`,
+        )
+      }
 
       const proposal: AiDocProposal = {
         model: view.model,
@@ -998,7 +1074,7 @@ export class AiService {
       )
       return { ok: true, proposal }
     } catch (error) {
-      return { ok: false, ...AiService.failureOf(error) }
+      return { ok: false, ...AiService.failureOf(error, OP_DOCS) }
     }
   }
 }
