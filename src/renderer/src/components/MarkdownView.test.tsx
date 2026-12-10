@@ -50,6 +50,23 @@ describe('MarkdownView', () => {
     expect(screen.getByText('2.')).toBeInTheDocument()
   })
 
+  it('décale les sous-listes et numérote chaque niveau séparément', () => {
+    render(
+      <MarkdownView
+        variant="document"
+        content={['1. Premier', '   - Détail', '     - Sous-détail', '2. Second'].join('\n')}
+      />,
+    )
+    const indentOf = (text: string) =>
+      screen.getByText(text).parentElement?.parentElement?.style.marginLeft
+    expect(indentOf('Premier')).toBe('')
+    expect(indentOf('Détail')).toBe('1.25rem')
+    expect(indentOf('Sous-détail')).toBe('2.5rem')
+    expect(screen.getByText('◦')).toBeInTheDocument()
+    expect(screen.getByText('▪')).toBeInTheDocument()
+    expect(screen.getByText('2.')).toBeInTheDocument()
+  })
+
   it('affiche les tableaux Markdown sous forme de tableau', () => {
     render(
       <MarkdownView

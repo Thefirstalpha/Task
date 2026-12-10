@@ -56,6 +56,26 @@ describe('RichMarkdownEditor', () => {
     Reflect.deleteProperty(window, 'task')
   })
 
+  it('imbrique une puce avec Tab, la remonte avec Maj+Tab et conserve le niveau sur Entrée', () => {
+    render(<Harness initial={'- Parent\n- Enfant'} />)
+    const raw = () => screen.getByTestId('raw').textContent
+
+    fireEvent.click(screen.getByText('Enfant'))
+    const input = screen.getByDisplayValue('Enfant')
+    fireEvent.keyDown(input, { key: 'Tab' })
+    expect(raw()).toBe('- Parent\n  - Enfant')
+
+    // Entrée crée une puce au même niveau ; Entrée sur une puce vide la remonte d'un niveau.
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(raw()).toBe('- Parent\n  - Enfant\n  - ')
+    fireEvent.keyDown(screen.getByDisplayValue(''), { key: 'Enter' })
+    expect(raw()).toBe('- Parent\n  - Enfant\n- ')
+
+    fireEvent.click(screen.getByText('Enfant'))
+    fireEvent.keyDown(screen.getByDisplayValue('Enfant'), { key: 'Tab', shiftKey: true })
+    expect(raw()).toBe('- Parent\n- Enfant\n- ')
+  })
+
   it('affiche un tableau en mode Riche et l’édite en Markdown au clic', () => {
     render(<Harness initial={['| A | B |', '|---|---|', '| 1 | 2 |'].join('\n')} />)
 

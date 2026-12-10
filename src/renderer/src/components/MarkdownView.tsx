@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import {
+  layoutListItems,
   parseInlineRuns,
   parseMarkdownTable,
   parseMarkdownToBlocks,
@@ -87,6 +88,13 @@ export function MarkdownTableView({ text }: { text: string }) {
   )
 }
 
+/** Puce selon le niveau d'imbrication : •, ◦, ▪ puis on recommence. */
+const BULLET_GLYPHS = ['•', '◦', '▪'] as const
+
+function bulletGlyph(depth: number): string {
+  return BULLET_GLYPHS[depth % BULLET_GLYPHS.length] ?? '•'
+}
+
 const DOCUMENT_HEADING_CLASS: Record<1 | 2 | 3, string> = {
   1: 'pt-3 text-xl font-semibold text-fg first:pt-0',
   2: 'pt-3 text-lg font-semibold text-fg first:pt-0',
@@ -108,16 +116,8 @@ export function MarkdownView({
 }) {
   const blocks = useMemo(() => parseMarkdownToBlocks(content), [content])
   const isDocument = variant === 'document'
-  // Numéro de chaque élément de liste numérotée, continu tant que la liste n'est pas interrompue.
-  const numbers = useMemo(() => {
-    const result = new Map<string, number>()
-    let current = 0
-    for (const block of blocks) {
-      current = block.type === 'numbered' ? current + 1 : 0
-      if (current > 0) result.set(block.id, current)
-    }
-    return result
-  }, [blocks])
+  // Niveau et numéro de chaque élément de liste (numérotation continue par niveau).
+  const layout = useMemo(() => layoutListItems(blocks), [blocks])
   return (
     <div
       className={
@@ -126,7 +126,10 @@ export function MarkdownView({
           : 'space-y-1.5 text-xs leading-relaxed text-fg'
       }
     >
-      {blocks.map((block) => {
+      {blocks.map((block, index) => {
+        const item = layout[index]
+        const indent =
+          item && item.depth > 0 ? { marginLeft: `${item.depth * 1.25}rem` } : undefined
         switch (block.type) {
           case 'heading':
             if (isDocument) {
@@ -152,9 +155,11 @@ export function MarkdownView({
           case 'bullet':
           case 'numbered':
             return (
-              <div key={block.id} className="flex gap-1.5 pl-1">
+              <div key={block.id} className="flex gap-1.5 pl-1" style={indent}>
                 <span className="shrink-0 text-pink">
-                  {isDocument && block.type === 'numbered' ? `${numbers.get(block.id) ?? 1}.` : '•'}
+                  {isDocument && block.type === 'numbered'
+                    ? `${item?.number ?? 1}.`
+                    : bulletGlyph(item?.depth ?? 0)}
                 </span>
                 <div className="min-w-0 flex-1">
                   <InlineMarkdownText text={block.text} />
@@ -163,7 +168,7 @@ export function MarkdownView({
             )
           case 'todo':
             return (
-              <div key={block.id} className="flex gap-1.5 pl-1">
+              <div key={block.id} className="flex gap-1.5 pl-1" style={indent}>
                 <span className="shrink-0 text-muted">{block.checked ? '☑' : '☐'}</span>
                 <div className="min-w-0 flex-1">
                   <InlineMarkdownText text={block.text} />

@@ -16,6 +16,9 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import {
+  indentListItem,
+  isListBlock,
+  layoutListItems,
   parseInlineRuns,
   parseMarkdownToBlocks,
   plainTextFromInline,
@@ -46,18 +49,19 @@ function nextBlockId(): string {
 function makeBlock(
   type: MarkdownBlock['type'],
   text = '',
-  extra?: { level?: 1 | 2 | 3 },
+  extra?: { level?: 1 | 2 | 3; depth?: number },
 ): MarkdownBlock {
   const id = nextBlockId()
+  const nesting = extra?.depth ? { depth: extra.depth } : {}
   switch (type) {
     case 'heading':
       return { id, type: 'heading', level: extra?.level ?? 2, text }
     case 'bullet':
-      return { id, type: 'bullet', text }
+      return { id, type: 'bullet', text, ...nesting }
     case 'numbered':
-      return { id, type: 'numbered', text }
+      return { id, type: 'numbered', text, ...nesting }
     case 'todo':
-      return { id, type: 'todo', checked: false, text }
+      return { id, type: 'todo', checked: false, text, ...nesting }
     case 'quote':
       return { id, type: 'quote', text }
     case 'code':
@@ -253,7 +257,9 @@ export function RichMarkdownEditor({
     const next = blocks.map((b) => {
       if (b.id !== targetId) return b
       const currentText = b.type === 'divider' ? '' : b.text
-      return { ...makeBlock(type, currentText, { level }), id: b.id }
+      // Passer d'un type de liste à un autre conserve le niveau d'imbrication.
+      const depth = isListBlock(b) ? b.depth : undefined
+      return { ...makeBlock(type, currentText, { level, depth }), id: b.id }
     })
     commitBlocks(next, targetId)
   }
@@ -281,21 +287,30 @@ export function RichMarkdownEditor({
   ) => {
     if (block.type === 'code' || block.type === 'table') return
 
+    // Tab / Maj+Tab : imbriquer ou remonter un élément de liste (avec ses sous-éléments). Sans
+    // effet possible, la touche garde son rôle de navigation au clavier.
+    if (event.key === 'Tab' && isListBlock(block)) {
+      const shifted = indentListItem(blocks, index, event.shiftKey ? -1 : 1)
+      if (shifted) {
+        event.preventDefault()
+        commitBlocks(shifted, block.id)
+      }
+      return
+    }
+
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
-      if (
-        (block.type === 'bullet' || block.type === 'numbered' || block.type === 'todo') &&
-        block.text === ''
-      ) {
+      if (isListBlock(block) && block.text === '') {
+        // Élément vide : remonter d'un niveau, puis sortir de la liste au niveau racine.
+        const outdented = indentListItem(blocks, index, -1)
+        if (outdented) return commitBlocks(outdented, block.id)
         const next = blocks.map((b) => (b.id === block.id ? makeBlock('paragraph', '') : b))
         commitBlocks(next, next[index]?.id)
         return
       }
-      const nextType: MarkdownBlock['type'] =
-        block.type === 'bullet' || block.type === 'numbered' || block.type === 'todo'
-          ? block.type
-          : 'paragraph'
-      const created = makeBlock(nextType, '')
+      const created = isListBlock(block)
+        ? makeBlock(block.type, '', { depth: block.depth })
+        : makeBlock('paragraph', '')
       const next = [...blocks]
       next.splice(index + 1, 0, created)
       commitBlocks(next, created.id)
@@ -306,6 +321,8 @@ export function RichMarkdownEditor({
       const el = inputRefs.current[block.id]
       if (el && el.selectionStart === 0 && el.selectionEnd === 0) {
         event.preventDefault()
+        const outdented = indentListItem(blocks, index, -1)
+        if (outdented) return commitBlocks(outdented, block.id)
         if (block.type !== 'paragraph') {
           const reverted = makeBlock('paragraph', '')
           const next = blocks.map((b) => (b.id === block.id ? reverted : b))
@@ -336,17 +353,7 @@ export function RichMarkdownEditor({
     commitBlocks(next, last && last.type !== 'divider' ? last.id : null)
   }
 
-  const numberedRanks: number[] = []
-  let runningOrder = 0
-  for (const block of blocks) {
-    if (block.type === 'numbered') {
-      runningOrder += 1
-      numberedRanks.push(runningOrder)
-    } else {
-      runningOrder = 0
-      numberedRanks.push(0)
-    }
-  }
+  const listLayout = layoutListItems(blocks)
 
   return (
     <div className="tk-card overflow-hidden">
@@ -513,7 +520,9 @@ export function RichMarkdownEditor({
       ) : (
         <div className="flex min-h-[320px] flex-col gap-1.5 p-4">
           {blocks.map((block, index) => {
-            const orderedNumber = numberedRanks[index] ?? 0
+            const listItem = listLayout[index]
+            const orderedNumber = listItem?.number ?? 0
+            const depth = listItem?.depth ?? 0
             const isEditing = activeId === block.id
 
             if (block.type === 'divider') {
@@ -605,9 +614,18 @@ export function RichMarkdownEditor({
                   block.type === 'quote' && 'border-l-2 border-teal pl-3',
                   isEditing && 'bg-surface-2/60',
                 )}
+                style={depth > 0 ? { marginLeft: `${depth * 1.5}rem` } : undefined}
               >
                 {block.type === 'bullet' ? (
-                  <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-pink" />
+                  <span
+                    aria-hidden
+                    className={cx(
+                      'mt-2 size-1.5 shrink-0',
+                      depth % 3 === 0 && 'rounded-full bg-pink',
+                      depth % 3 === 1 && 'rounded-full border border-pink',
+                      depth % 3 === 2 && 'bg-pink',
+                    )}
+                  />
                 ) : null}
                 {block.type === 'numbered' ? (
                   <span className="mt-0.5 w-5 shrink-0 text-right text-xs font-semibold text-muted tk-tabular">
