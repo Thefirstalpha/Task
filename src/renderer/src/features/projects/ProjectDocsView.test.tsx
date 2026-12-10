@@ -60,6 +60,13 @@ describe('ProjectDocsView', () => {
                         bodyMarkdown: '# Procédure',
                         reason: 'Nouveau guide',
                       },
+                      {
+                        kind: 'update_page',
+                        pageId: 'd1',
+                        title: 'Architecture cible',
+                        bodyMarkdown: '# Vue globale\n\nContenu revu',
+                        reason: 'Décision du comité',
+                      },
                     ],
                   },
                 }
@@ -84,7 +91,19 @@ describe('ProjectDocsView', () => {
       expect(screen.getByText(/Ajout section déploiement/i)).toBeInTheDocument()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: /appliquer/i }))
+    // Mise à jour d'une page existante : diff avec la version actuelle plutôt que le texte complet.
+    const diff = screen.getByRole('table', {
+      name: 'Différences : 1 ligne(s) ajoutée(s), 1 supprimée(s)',
+    })
+    expect(diff).toHaveTextContent('Contenu revu')
+    expect(screen.getByText('Architecture cible', { selector: 'ins' })).toBeInTheDocument()
+    // Replier le diff ne décoche pas la proposition.
+    fireEvent.click(screen.getByText('Masquer les modifications'))
+    expect(screen.getAllByRole('checkbox').every((box) => (box as HTMLInputElement).checked)).toBe(
+      true,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /appliquer la sélection \(2\)/i }))
     await waitFor(() => {
       expect(applyMock).toHaveBeenCalled()
     })

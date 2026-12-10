@@ -16,6 +16,7 @@ import {
 import { useMemo, useState } from 'react'
 import type { AiDocPageOperation, AiDocProposal } from '@shared/ai/model'
 import type { ProjectDocPageSummary } from '@shared/workspace/model'
+import { DocPageDiff } from '../../components/AiOperationView'
 import { MarkdownView } from '../../components/MarkdownView'
 import { RichMarkdownEditor } from '../../components/RichMarkdownEditor'
 import { Badge } from '../../components/ui/Badge'
@@ -687,44 +688,41 @@ function AiProposalBanner({
         </p>
       ) : (
         <ul className="space-y-3">
-          {proposal.operations.map((op, index) => {
-            const targetTitle =
-              op.kind === 'update_page' ? (docById.get(op.pageId)?.title ?? op.title) : op.title
-            return (
-              <li
-                key={`${op.kind}-${op.kind === 'update_page' ? op.pageId : op.title}-${index}`}
-                className="rounded-lg border border-border bg-surface-1 p-3"
-              >
-                <label className="flex items-start gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(selected[index])}
-                    onChange={(e) => {
-                      const next = [...selected]
-                      next[index] = e.target.checked
-                      setSelected(next)
-                    }}
-                    className="mt-1 accent-pink"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={op.kind === 'create_page' ? 'accent' : 'neutral'}>
-                        {op.kind === 'create_page' ? 'Nouvelle page' : 'Mise à jour'}
-                      </Badge>
-                      <span className="text-sm font-semibold text-fg">{op.title}</span>
-                      {op.kind === 'update_page' && targetTitle !== op.title ? (
-                        <span className="text-xs text-muted">(remplace « {targetTitle} »)</span>
-                      ) : null}
-                    </div>
-                    <p className="text-xs text-muted">{op.reason}</p>
-                    <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded border border-border bg-surface-2 p-2 text-xs text-fg">
-                      {op.bodyMarkdown}
-                    </pre>
-                  </div>
-                </label>
-              </li>
-            )
-          })}
+          {proposal.operations.map((op, index) => (
+            <li
+              key={`${op.kind}-${op.kind === 'update_page' ? op.pageId : op.title}-${index}`}
+              className="space-y-1.5 rounded-lg border border-border bg-surface-1 p-3"
+            >
+              {/* Le label ne couvre que la case et le titre : déplier le diff ne coche rien. */}
+              <label className="flex flex-wrap items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={Boolean(selected[index])}
+                  onChange={(e) => {
+                    const next = [...selected]
+                    next[index] = e.target.checked
+                    setSelected(next)
+                  }}
+                  className="accent-pink"
+                />
+                <Badge tone={op.kind === 'create_page' ? 'accent' : 'neutral'}>
+                  {op.kind === 'create_page' ? 'Nouvelle page' : 'Mise à jour'}
+                </Badge>
+                <span className="text-sm font-semibold text-fg">{op.title}</span>
+              </label>
+              <div className="space-y-1.5 pl-6">
+                <p className="text-xs text-muted">{op.reason}</p>
+                {op.kind === 'update_page' ? (
+                  // Mise à jour : diff avec la version actuelle (titre compris), pas le texte complet.
+                  <DocPageDiff current={docById.get(op.pageId)} next={op} />
+                ) : (
+                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded border border-border bg-surface-2 p-2 text-xs text-fg">
+                    {op.bodyMarkdown}
+                  </pre>
+                )}
+              </div>
+            </li>
+          ))}
         </ul>
       )}
     </Card>
