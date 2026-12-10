@@ -6,7 +6,7 @@ export const fr = {
   },
   ai: {
     transmitted:
-      'Lors d’une analyse, Task transmet au fournisseur configuré : le texte de la source (et des pièces jointes lisibles), les noms, codes et alias des projets actifs, les titres des tâches ouvertes et les noms des axes transverses. Les images ne sont pas envoyées. Rien n’est appliqué sans votre validation.',
+      'Lors d’une analyse, Task transmet au fournisseur configuré : le texte de la source (et des pièces jointes lisibles), les noms, codes et alias des projets actifs, les titres des tâches ouvertes, les noms des axes transverses et votre contexte de travail (page « Mon contexte ») s’il est renseigné. Les images ne sont pas envoyées. Rien n’est appliqué sans votre validation.',
     status: {
       ready: 'IA prête',
       pending: 'IA à configurer',
@@ -42,6 +42,7 @@ export const fr = {
     projects: 'Projets',
     transverse: 'Transverse',
     notes: 'Notes',
+    workContext: 'Mon contexte',
     settings: 'Paramètres',
   },
   titleBar: {
@@ -266,7 +267,7 @@ export const fr = {
       taskRemindersTitle: 'Rappels de tâches',
       taskReminders: 'Rappels horaires sur les tâches à finir vite',
       taskRemindersHint:
-        'Une fois par heure (application ouverte), l’IA choisit au plus 3 tâches à rappeler à partir de leur titre, projet, priorité et échéance — jamais les descriptions ni les notes. Aucun rappel pendant un partage d’écran Teams. Sans information sur le partage, seules les tâches urgentes à échéance proche sont affichées.',
+        'Une fois par heure (application ouverte), l’IA choisit au plus 3 tâches à rappeler à partir de leur titre, projet, priorité et échéance (et de ton contexte de travail s’il est renseigné) — jamais les descriptions ni les notes. Aucun rappel pendant un partage d’écran Teams. Sans information sur le partage, seules les tâches urgentes à échéance proche sont affichées.',
       taskRemindersTeamsUnknownWarning:
         'La détection du partage d’écran Teams est indisponible (état inconnu). Les rappels restent limités aux tâches urgentes à échéance proche, mais pourraient s’afficher pendant un partage.',
       contentProtectionHint:

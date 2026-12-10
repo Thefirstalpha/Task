@@ -26,6 +26,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 ]
 
 export const SETTINGS_PATH = '/settings'
+export const WORK_CONTEXT_PATH = '/context'
 
 export function isActivePath(location: string, path: string): boolean {
   if (path === '/') return location === '/'

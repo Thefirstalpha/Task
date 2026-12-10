@@ -25,6 +25,7 @@ import {
   REMINDER_REPEATS,
 } from '../scheduled-reminders'
 import { UUID_PATTERN } from '../uuid'
+import { WORK_CONTEXT_MAX_CHARS } from '../work-context'
 import { EVENT_TYPES, PROJECT_STATUSES, TASK_COLUMN_STATUSES, TASK_PRIORITIES } from './model'
 
 const idSchema = z.string().regex(UUID_PATTERN)
@@ -469,6 +470,10 @@ export const WORKSPACE_INPUTS = {
   projectDocProposalApply: z.strictObject({
     projectId: idSchema,
     operations: z.array(aiDocPageOperationSchema).min(1).max(15),
+  }),
+  workContextGet: z.strictObject({}),
+  workContextSave: z.strictObject({
+    contentMarkdown: z.string().max(WORK_CONTEXT_MAX_CHARS),
   }),
 } as const
 

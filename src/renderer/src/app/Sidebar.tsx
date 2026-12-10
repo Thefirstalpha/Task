@@ -1,9 +1,9 @@
-import { Settings, type LucideIcon } from 'lucide-react'
+import { IdCard, Settings, type LucideIcon } from 'lucide-react'
 import { Link, useLocation } from 'wouter'
 import { useT } from '../i18n'
 import { cx } from '../lib/cx'
 import { useWorkspaceQuery } from '../lib/workspace'
-import { isActivePath, NAV_ITEMS, SETTINGS_PATH } from './navigation'
+import { isActivePath, NAV_ITEMS, SETTINGS_PATH, WORK_CONTEXT_PATH } from './navigation'
 
 function NavLink({
   href,
@@ -71,7 +71,13 @@ export function Sidebar() {
           )
         })}
       </ul>
-      <div className="mt-auto border-t border-border pt-2">
+      <div className="mt-auto flex flex-col gap-0.5 border-t border-border pt-2">
+        <NavLink
+          href={WORK_CONTEXT_PATH}
+          icon={IdCard}
+          label={t.nav.workContext}
+          active={isActivePath(location, WORK_CONTEXT_PATH)}
+        />
         <NavLink
           href={SETTINGS_PATH}
           icon={Settings}

@@ -55,7 +55,7 @@ Task prend en charge deux modes d'authentification pour l'IA d'entreprise config
 - **Notifications côté processus principal** : `Notification` Electron est créée dans `main` (`src/main/reminders/wiring.ts`), donc hors de `setPermissionRequestHandler` (le renderer n'obtient aucune permission de notification web). Le clic ne transmet au renderer que l'identifiant de la tâche, validé par un motif UUID avant toute navigation.
 - **Script PowerShell fixe** (`src/main/reminders/sharing-detector.ts`) : le script est une constante du code, sans entrée externe, lancé par `execFile` avec un délai de 8 s et une sortie plafonnée. Il ne lit que les titres des fenêtres visibles des processus Teams ; rien n'est journalisé ni conservé.
 - **Aucun appel cloud sans réglage** : les rappels ne partent que si « Rappels de tâches » est activé **et** l'IA configurée. Sinon, le choix est fait localement, sans réseau.
-- **Données envoyées à l'IA** : titre, projet, priorité, échéance (date et heure), « en attente de », kind. Jamais les descriptions, notes, e-mails ni le contenu des sources.
+- **Données envoyées à l'IA** : titre, projet, priorité, échéance (date et heure), « en attente de », kind, et le contexte de travail s'il est renseigné (voir plus bas). Jamais les descriptions, notes, e-mails ni le contenu des sources.
 
 ## Images jointes envoyées à l'IA (opt-in)
 
@@ -65,4 +65,11 @@ Task prend en charge deux modes d'authentification pour l'IA d'entreprise config
 
 ## Reformatage de note (envoi au fournisseur)
 
-- Déclenché uniquement par le bouton « Reformater avec l’IA » et seulement si l'IA est configurée. Transmis : le titre, le brouillon de la note (au plus 20 000 caractères), et le contexte du projet rattaché (nom, code, alias, description tronquée, titres de documentation, titres des tâches ouvertes). Aucune pièce jointe ni autre projet n'est envoyé.
+- Déclenché uniquement par le bouton « Reformater avec l’IA » et seulement si l'IA est configurée. Transmis : le titre, le brouillon de la note (au plus 20 000 caractères), et le contexte du projet rattaché (nom, code, alias, description tronquée, titres de documentation, titres des tâches ouvertes), ainsi que le contexte de travail s'il est renseigné. Aucune pièce jointe ni autre projet n'est envoyé.
+
+## Contexte de travail joint aux appels IA
+
+- Le document de la page **Mon contexte** (rôle, périmètre, outils, informations transverses ; 8 000 caractères au plus) est rédigé par l'utilisateur et stocké dans la base chiffrée (`work_context`) — [ADR-034](decisions.md).
+- S'il est renseigné, il est joint tel quel au prompt système de **tous** les appels IA : tri et fiche d'extraction des sources, répercussions, bulle IA, briefing du jour, rappels, documentation et reformatage. Rien ne part si l'IA est désactivée. La page l'indique en permanence, avec le destinataire actuel (hôte et modèle).
+- Il est délimité par la balise `<contexte_utilisateur>` (balise neutralisée dans le texte) et présenté au modèle comme une description du poste, pas comme une source à analyser ni comme une consigne qui changerait le format de réponse.
+- Sa lecture ne fait jamais échouer un appel : coffre indisponible ou erreur de lecture → aucun contexte joint (avertissement au journal, sans contenu).

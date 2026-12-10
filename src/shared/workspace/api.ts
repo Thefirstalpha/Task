@@ -13,6 +13,7 @@ import type { AiConversation, AiConversationSummary } from '../ai/conversation'
 import type { SourceExtract } from '../ai/extract'
 import type { EntityProperty, PropertyKeyUsage } from '../properties'
 import type { ScheduledReminder } from '../scheduled-reminders'
+import type { WorkContext } from '../work-context'
 import type {
   NoteSummary,
   ProjectDocPageSummary,
@@ -126,6 +127,8 @@ export interface WorkspaceOutputs {
   projectDocProposalSave: null
   projectDocProposalDelete: null
   projectDocProposalApply: { createdPageIds: string[]; updatedPageIds: string[] }
+  workContextGet: WorkContext
+  workContextSave: WorkContext
 }
 
 export type WorkspaceMethod = keyof WorkspaceOutputs
@@ -209,6 +212,8 @@ export const WORKSPACE_METHODS = [
   'projectDocProposalSave',
   'projectDocProposalDelete',
   'projectDocProposalApply',
+  'workContextGet',
+  'workContextSave',
 ] as const satisfies readonly WorkspaceMethod[]
 
 type Missing = Exclude<WorkspaceMethod, (typeof WORKSPACE_METHODS)[number]>
@@ -248,6 +253,7 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'projectDocGet',
   'projectDocRevisionsList',
   'projectDocProposalGet',
+  'workContextGet',
 ])
 
 export function workspaceChannel(method: WorkspaceMethod): string {

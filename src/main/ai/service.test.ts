@@ -215,6 +215,46 @@ describe('AiService', () => {
     expect(await imgSvc.analyzeSource('s-img')).toEqual({ ok: false, reason: 'images-disabled' })
   })
 
+  it('joint le contexte de travail au prompt système, sans faire échouer l’appel s’il manque', async () => {
+    const answer = JSON.stringify({
+      splits: [{ title: 'Sujet', summary: 'Résumé', target: { kind: 'transverse' } }],
+    })
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(anthropicOkResponse(answer))
+      .mockResolvedValueOnce(anthropicOkResponse(answer))
+    const systemOf = (call: number): string => {
+      const init = fetchMock.mock.calls[call]?.[1]
+      return (JSON.parse(init?.body as string) as { system: string }).system
+    }
+
+    const withContext = new AiService({
+      config: configStore,
+      vault: makeVault({
+        workContextGet: () => ({
+          ok: true,
+          value: { contentMarkdown: '## Mon rôle\nArchitecte réseau DDI', updatedAt: 'x' },
+        }),
+      }) as never,
+      fetchImpl: fetchMock,
+    })
+    expect(await withContext.analyzeSource('s1')).toEqual({ ok: true, splitCount: 1 })
+    expect(systemOf(0)).toContain('<contexte_utilisateur>\n## Mon rôle\nArchitecte réseau DDI')
+    expect(systemOf(0)).toContain('relèvent de son rôle et de son périmètre')
+
+    const failing = new AiService({
+      config: configStore,
+      vault: makeVault({
+        workContextGet: () => {
+          throw new Error('lecture impossible')
+        },
+      }) as never,
+      fetchImpl: fetchMock,
+    })
+    expect(await failing.analyzeSource('s1')).toEqual({ ok: true, splitCount: 1 })
+    expect(systemOf(1)).not.toContain('contexte_utilisateur')
+  })
+
   it('génère le briefing quotidien (cache puis forcé), planifie les rappels, reformate et propose des docs', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

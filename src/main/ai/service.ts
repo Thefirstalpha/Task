@@ -62,6 +62,7 @@ import {
   resolveProjectDocProposal,
 } from './docs'
 import { buildExtractPrompt, resolveAiExtract } from './extract'
+import { appendWorkContext } from './work-context'
 import { buildImpactPrompt, IMPACT_MAX_PROJECTS, resolveImpactPlan } from './impact'
 import { buildLocalExtract } from '@shared/ai/extract'
 import type { EntityProperty } from '@shared/properties'
@@ -200,6 +201,23 @@ export class AiService {
       .catch((error: unknown) => {
         logger.warn(`[IA] Suivi de consommation non enregistré : ${String(error)}`)
       })
+  }
+
+  /**
+   * Contexte de travail de l'utilisateur à joindre aux appels IA (ADR-034). Ne fait jamais échouer
+   * l'appel : coffre indisponible ou lecture en erreur → aucun contexte joint.
+   */
+  private async loadWorkContext(): Promise<string> {
+    try {
+      if (this.vault.status().state !== 'ready') return ''
+      const result = await this.vault.workspace('workContextGet', {})
+      return result?.ok && typeof result.value?.contentMarkdown === 'string'
+        ? result.value.contentMarkdown
+        : ''
+    } catch (error) {
+      logger.warn(`[IA] Contexte de travail non lu : ${String(error)}`)
+      return ''
+    }
   }
 
   private async resolveCredential(view: AiConfigView): Promise<string> {
@@ -374,7 +392,7 @@ export class AiService {
         baseUrl: view.baseUrl,
         model: view.model,
         credential,
-        system: prompts.system,
+        system: appendWorkContext(prompts.system, await this.loadWorkContext()),
         user: prompts.user,
         maxTokens: 4096,
         jsonMode: true,
@@ -426,7 +444,7 @@ export class AiService {
         baseUrl: view.baseUrl,
         model: view.model,
         credential,
-        system: prompts.system,
+        system: appendWorkContext(prompts.system, await this.loadWorkContext()),
         user: prompts.user,
         maxTokens: CHAT_MAX_OUTPUT_TOKENS,
         timeoutMs: CHAT_TIMEOUT_MS,
@@ -500,7 +518,7 @@ export class AiService {
         baseUrl: view.baseUrl,
         model: view.model,
         credential,
-        system: prompts.system,
+        system: appendWorkContext(prompts.system, await this.loadWorkContext()),
         user: prompts.user,
         maxTokens: CHAT_MAX_OUTPUT_TOKENS,
         timeoutMs: CHAT_TIMEOUT_MS,
@@ -583,6 +601,7 @@ export class AiService {
         activeProjectDetail,
         globalDocsSummary,
       )
+      const workContext = await this.loadWorkContext()
       const ask = (system: string, user: string) =>
         callMessages({
           fetchImpl: this.fetchImpl,
@@ -592,7 +611,7 @@ export class AiService {
           baseUrl: view.baseUrl,
           model: view.model,
           credential,
-          system,
+          system: appendWorkContext(system, workContext),
           user,
           // Une documentation complète rédigée d'après une source dépasse largement 4096 tokens.
           maxTokens: CHAT_MAX_OUTPUT_TOKENS,
@@ -843,7 +862,7 @@ export class AiService {
         baseUrl: view.baseUrl,
         model: view.model,
         credential,
-        system: prompts.system,
+        system: appendWorkContext(prompts.system, await this.loadWorkContext()),
         user: prompts.user,
         maxTokens: 2048,
         jsonMode: true,
@@ -889,7 +908,7 @@ export class AiService {
         baseUrl: view.baseUrl,
         model: view.model,
         credential,
-        system: prompts.system,
+        system: appendWorkContext(prompts.system, await this.loadWorkContext()),
         user: prompts.user,
         maxTokens: 800,
         jsonMode: true,
@@ -937,7 +956,7 @@ export class AiService {
         baseUrl: view.baseUrl,
         model: view.model,
         credential,
-        system: prompts.system,
+        system: appendWorkContext(prompts.system, await this.loadWorkContext()),
         user: prompts.user,
         maxTokens: 8192,
         jsonMode: true,
@@ -1043,7 +1062,7 @@ export class AiService {
         baseUrl: view.baseUrl,
         model: view.model,
         credential,
-        system: prompts.system,
+        system: appendWorkContext(prompts.system, await this.loadWorkContext()),
         user: prompts.user,
         // Chaque opération porte le contenu complet d'une page : 4096 tokens tronquaient le JSON.
         maxTokens: CHAT_MAX_OUTPUT_TOKENS,

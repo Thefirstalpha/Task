@@ -1,6 +1,7 @@
 import {
   FileText,
   FolderKanban,
+  IdCard,
   Inbox,
   KanbanSquare,
   LayoutDashboard,
@@ -22,6 +23,7 @@ const QUICK_ROUTES = [
   { path: '/projects', label: 'Projets', icon: FolderKanban },
   { path: '/transverse', label: 'Transverse', icon: Tags },
   { path: '/notes', label: 'Notes & réunions', icon: FileText },
+  { path: '/context', label: 'Mon contexte de travail', icon: IdCard },
   { path: '/settings', label: 'Paramètres', icon: Settings },
 ] as const
 

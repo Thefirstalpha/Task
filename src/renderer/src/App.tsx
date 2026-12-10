@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Redirect, Route, Router, Switch, useLocation } from 'wouter'
 import { AppShell } from './app/AppShell'
-import { SETTINGS_PATH } from './app/navigation'
+import { SETTINGS_PATH, WORK_CONTEXT_PATH } from './app/navigation'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { StartupLoader } from './components/StartupLoader'
 import { useAppLocation } from './lib/hash-location'
@@ -17,6 +17,7 @@ const ProjectDetailPage = lazy(() => import('./features/projects/ProjectDetailPa
 const TransversePage = lazy(() => import('./features/transverse/TransversePage'))
 const NotesPage = lazy(() => import('./features/notes/NotesPage'))
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
+const WorkContextPage = lazy(() => import('./features/context/WorkContextPage'))
 
 function useDocumentAttributes(): void {
   const theme = useResolvedTheme()
@@ -64,6 +65,9 @@ export function App() {
                 </Route>
                 <Route path="/planning">
                   <PlanningPage />
+                </Route>
+                <Route path={WORK_CONTEXT_PATH}>
+                  <WorkContextPage />
                 </Route>
                 <Route path={SETTINGS_PATH}>
                   <SettingsPage />

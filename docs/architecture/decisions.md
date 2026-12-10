@@ -332,3 +332,16 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - IPC : entrée invalide (chemins), résultat `{ ok: false }` (code), appel lent (≥ 1,5 s), exception (durée). Les appels réussis sont tracés en `debug`, donc seulement hors build packagé.
   - Service de données : méthode inconnue, paramètres invalides (chemins), refus `ServiceError` (code), méthode lente (≥ 1 s).
 - **Conséquences** : la cause d’un échec se lit dans les journaux d’application (barre d’état) sans exposer de données confidentielles. Le journal reste local, avec une rotation à 1 Mo.
+
+## ADR-034 — Contexte de travail de l'utilisateur joint à tous les appels IA
+
+- **Statut** : acceptée (2026-12-10).
+- **Contexte** : l'IA ne savait rien du poste de l'utilisateur. Elle ne disposait que des projets, des tâches et des axes transverses, si bien que le tri des sources proposait des tâches qui ne relevaient pas de son rôle (actions d'une autre équipe, sujets dont il n'est qu'en copie).
+- **Décision** :
+  - Un **document Markdown libre** (pas de champs imposés), édité dans une page dédiée **Mon contexte** de la navigation. Un modèle facultatif suggère les rubriques utiles (rôle, périmètre, hors périmètre, outils, interlocuteurs, informations transverses).
+  - Stockage dans la **base chiffrée** (table `work_context`, ligne unique, schéma v17), et non dans `settings.json` qui est en clair : le document peut décrire l'organisation et des interlocuteurs.
+  - Le document est joint au **prompt système de toutes les fonctions IA** (tri, fiche d'extraction, répercussions, bulle, briefing, rappels, reformatage, documentation), une fois par appel et sans troncature. Il est limité à 8 000 caractères à la saisie, ce qui borne son coût en tokens. Placé dans le prompt système, il reste stable d'un appel à l'autre.
+  - Il est délimité par `<contexte_utilisateur>` (balise neutralisée dans le texte) et présenté comme une description du poste : ni une source à analyser, ni une consigne qui change le format de réponse.
+  - **Actions hors périmètre** : elles ne sont pas proposées comme tâches, au plus mentionnées dans le résumé ou la réponse ; seule une demande explicite de l'utilisateur (dans la bulle) lève la règle. C'est le choix de l'utilisateur, plutôt qu'une proposition marquée « hors périmètre ».
+  - Transparence : la page indique ce qui est transmis, à quelles fonctions et à quel destinataire (hôte et modèle), ou que rien ne part quand l'IA est désactivée ; les textes des réglages IA et rappels le mentionnent.
+- **Conséquences** : les propositions s'alignent sur le poste décrit. En contrepartie, une tâche réellement attendue de l'utilisateur mais mal couverte par sa description peut ne pas être proposée : la qualité du tri dépend de la précision du périmètre. Chaque appel IA lit une ligne de plus dans la base. Le document ne figure pas dans l'export JSON/Markdown (qui ne couvre ni la documentation ni les sources) ; il est inclus dans la sauvegarde chiffrée de la base.

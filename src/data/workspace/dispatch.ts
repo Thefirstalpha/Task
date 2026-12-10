@@ -36,6 +36,7 @@ import {
   setEntityProperty,
 } from './properties'
 import { deleteSourceImpact, getSourceImpact, saveSourceImpact } from './impact'
+import { getWorkContext, saveWorkContext } from './work-context'
 import {
   createScheduledReminder,
   deleteScheduledReminder,
@@ -155,6 +156,8 @@ const HANDLERS: HandlerMap = {
   projectDocProposalSave: (db, input) => saveProjectDocProposal(db, input),
   projectDocProposalDelete: (db, input) => deleteProjectDocProposal(db, input),
   projectDocProposalApply: (db, input) => applyProjectDocProposal(db, input),
+  workContextGet: (db) => getWorkContext(db),
+  workContextSave: (db, input) => saveWorkContext(db, input),
 }
 
 export function dispatchWorkspace<M extends WorkspaceMethod>(
