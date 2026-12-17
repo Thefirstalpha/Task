@@ -125,4 +125,42 @@ describe('TaskDialog checklist & edit', () => {
       )
     })
   })
+
+  it('propose un motif de fermeture optionnel quand la tâche passe à « Terminé »', async () => {
+    const workspaceCall = vi.fn((_prop: string, _input?: unknown) =>
+      Promise.resolve({ ok: true as const, value: undefined }),
+    )
+    const { api } = createFakeTaskApi({
+      workspace: new Proxy(
+        {},
+        { get: (_t, prop) => (input: unknown) => workspaceCall(String(prop), input) },
+      ) as never,
+    })
+    Object.defineProperty(window, 'task', { value: api, configurable: true })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <Router>
+          <TaskDialog open task={TASK} projects={PROJECTS} topics={[]} onClose={vi.fn()} />
+        </Router>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryByLabelText(/Motif de fermeture/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'done' } })
+    fireEvent.change(screen.getByLabelText(/Motif de fermeture/), {
+      target: { value: ' Remplacée par le lot réseau ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer/i }))
+    await waitFor(() => {
+      expect(workspaceCall).toHaveBeenCalledWith(
+        'taskUpdate',
+        expect.objectContaining({
+          id: 't1',
+          columnStatus: 'done',
+          closingComment: 'Remplacée par le lot réseau',
+        }),
+      )
+    })
+  })
 })

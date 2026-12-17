@@ -73,6 +73,7 @@ import {
   toggleChecklistItem,
   updateTask,
 } from './tasks'
+import { addTaskComment, deleteTaskComment, listTaskComments } from './task-comments'
 import { createTopic, deleteTopic, getTopicCrossView, listTopics, updateTopic } from './topics'
 
 type HandlerMap = {
@@ -98,6 +99,9 @@ const HANDLERS: HandlerMap = {
   taskChecklistAdd: (db, input) => addChecklistItem(db, input),
   taskChecklistToggle: (db, input) => toggleChecklistItem(db, input),
   taskChecklistDelete: (db, input) => deleteChecklistItem(db, input),
+  taskCommentsList: (db, input) => listTaskComments(db, input),
+  taskCommentAdd: (db, input) => addTaskComment(db, input),
+  taskCommentDelete: (db, input) => deleteTaskComment(db, input),
   notesList: (db, input) => listNotes(db, input),
   noteGet: (db, input) => getNote(db, input),
   noteCreate: (db, input) => createNote(db, input),

@@ -346,6 +346,18 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - Transparence : la page indique ce qui est transmis, à quelles fonctions et à quel destinataire (hôte et modèle), ou que rien ne part quand l'IA est désactivée ; les textes des réglages IA et rappels le mentionnent.
 - **Conséquences** : les propositions s'alignent sur le poste décrit. En contrepartie, une tâche réellement attendue de l'utilisateur mais mal couverte par sa description peut ne pas être proposée : la qualité du tri dépend de la précision du périmètre. Chaque appel IA lit une ligne de plus dans la base. Le document ne figure pas dans l'export JSON/Markdown (qui ne couvre ni la documentation ni les sources) ; il est inclus dans la sauvegarde chiffrée de la base.
 
+## ADR-035 — Commentaires datés et motif de fermeture des tâches
+
+- **Statut** : acceptée (2026-12-14).
+- **Contexte** : une tâche ne gardait que son état courant. Pour suivre son évolution (relances, réponses reçues, blocages), il fallait réécrire la description. On ne savait pas non plus pourquoi une tâche avait été fermée (faite, abandonnée, doublon, remplacée).
+- **Décision** :
+  - Table `task_comment` (schéma v18) : commentaires en **texte brut**, datés par le service de données, supprimés avec la tâche. Pas de Markdown ni de HTML : rien à assainir, rendu avec les retours à la ligne.
+  - Les commentaires sont lus **à la demande** (`taskCommentsList`) dans le détail d'une tâche, et non embarqués dans `TaskSummary` : les listes et le Kanban ne chargent pas ce journal qui peut s'allonger.
+  - Ajout et suppression seulement, pas de modification : c'est un journal de suivi.
+  - **Motif de fermeture** : un commentaire `kind = 'closing'`, optionnel, saisi dans le détail quand la tâche passe à « Terminé ». Il est transmis par `taskUpdate.closingComment` et écrit dans la même transaction que la fermeture ; le service le refuse si la mise à jour ne ferme pas la tâche. Plutôt qu'une colonne `task.closing_reason`, il rejoint le suivi daté : une tâche rouverte puis refermée garde ses motifs successifs.
+  - Les cases de clôture rapide ne demandent pas de motif, pour ne pas alourdir le geste.
+- **Conséquences** : l'historique d'une tâche se lit dans son détail. Les commentaires ne sont encore ni transmis à l'IA, ni indexés dans la recherche plein texte, ni inclus dans l'export JSON/Markdown ; ils sont inclus dans la sauvegarde chiffrée de la base.
+
 ## ADR-036 — Pipeline de release : tag après le build, jeton limité, actions épinglées
 
 - **Statut** : acceptée (2026-12-17).

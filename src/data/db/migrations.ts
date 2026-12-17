@@ -16,6 +16,7 @@ import { SCHEMA_V14 } from './schema-v14'
 import { SCHEMA_V15 } from './schema-v15'
 import { SCHEMA_V16 } from './schema-v16'
 import { SCHEMA_V17 } from './schema-v17'
+import { SCHEMA_V18 } from './schema-v18'
 
 export interface Migration {
   version: number
@@ -54,6 +55,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 15, name: 'historique des conversations de la bulle IA', up: SCHEMA_V15 },
   { version: 16, name: 'propriétés typées libres sur les entités', up: SCHEMA_V16 },
   { version: 17, name: 'contexte de travail de l’utilisateur', up: SCHEMA_V17 },
+  { version: 18, name: 'commentaires datés des tâches', up: SCHEMA_V18 },
 ]
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0

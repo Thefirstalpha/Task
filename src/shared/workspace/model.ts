@@ -91,6 +91,22 @@ export interface TaskChecklistItem {
   position: number
 }
 
+/** Longueur maximale d'un commentaire de tâche. */
+export const TASK_COMMENT_MAX_CHARS = 5_000
+
+/** `note` : commentaire de suivi · `closing` : motif saisi à la fermeture de la tâche. */
+export const TASK_COMMENT_KINDS = ['note', 'closing'] as const
+export type TaskCommentKind = (typeof TASK_COMMENT_KINDS)[number]
+
+/** Commentaire daté d'une tâche (journal de suivi, texte brut). */
+export interface TaskComment {
+  id: string
+  taskId: string
+  kind: TaskCommentKind
+  body: string
+  createdAt: string
+}
+
 export interface TaskSummary {
   id: string
   /** Null pour les tâches autonomes hors projet (ex. « Répondre au mail de Yannick »). */

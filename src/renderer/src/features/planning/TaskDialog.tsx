@@ -4,6 +4,7 @@ import { Link } from 'wouter'
 import { addDaysIso, isValidIsoTime, todayIsoDate } from '@shared/dates'
 import {
   TASK_COLUMN_STATUSES,
+  TASK_COMMENT_MAX_CHARS,
   TASK_PRIORITIES,
   type ProjectSummary,
   type TaskColumnStatus,
@@ -18,6 +19,7 @@ import { useT } from '../../i18n'
 import { cx } from '../../lib/cx'
 import { clearDraft, useDraftField } from '../../lib/form-draft'
 import { useWorkspaceMutation, workspaceErrorCode } from '../../lib/workspace'
+import { TaskComments } from './TaskComments'
 
 interface TaskDialogProps {
   open: boolean
@@ -123,6 +125,9 @@ function TaskDialogBody({
     'topicIds',
     task?.topicIds ?? [],
   )
+  const [closingComment, setClosingComment] = useDraftField(draftKey, 'closingComment', '')
+  // Le motif n'est proposé qu'au moment où l'on ferme une tâche existante.
+  const closing = task !== null && task.columnStatus !== 'done' && columnStatus === 'done'
   const [newSubtaskLabel, setNewSubtaskLabel] = useState('')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -152,6 +157,7 @@ function TaskDialogBody({
           dueTime: normalizedDueTime,
           waitingOn: waitingOn.trim(),
           topicIds,
+          ...(closing && closingComment.trim() ? { closingComment: closingComment.trim() } : {}),
         })
       } else {
         await createTask.mutateAsync({
@@ -189,7 +195,7 @@ function TaskDialogBody({
 
   return (
     <form onSubmit={(event) => void submit(event)} className="grid gap-3.5">
-      <label className="grid gap-1 text-xs font-medium text-fg-2">
+      <label className="grid min-w-0 gap-1 text-xs font-medium text-fg-2">
         Intitulé
         <input
           required
@@ -202,12 +208,12 @@ function TaskDialogBody({
       </label>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-xs font-medium text-fg-2">
+        <label className="grid min-w-0 gap-1 text-xs font-medium text-fg-2">
           Projet (ou transverse autonome)
           <select
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
-            className="h-9 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
+            className="h-9 w-full min-w-0 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
           >
             <option value="">Transverse autonome (aucun projet)</option>
             {projects
@@ -220,12 +226,12 @@ function TaskDialogBody({
           </select>
         </label>
 
-        <label className="grid gap-1 text-xs font-medium text-fg-2">
+        <label className="grid min-w-0 gap-1 text-xs font-medium text-fg-2">
           Statut
           <select
             value={columnStatus}
             onChange={(e) => setColumnStatus(e.target.value as TaskColumnStatus)}
-            className="h-9 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
+            className="h-9 w-full min-w-0 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
           >
             {TASK_COLUMN_STATUSES.map((status) => (
               <option key={status} value={status}>
@@ -236,14 +242,28 @@ function TaskDialogBody({
         </label>
       </div>
 
+      {closing ? (
+        <label className="grid min-w-0 gap-1 text-xs font-medium text-fg-2">
+          Motif de fermeture (optionnel)
+          <textarea
+            rows={2}
+            value={closingComment}
+            maxLength={TASK_COMMENT_MAX_CHARS}
+            onChange={(e) => setClosingComment(e.target.value)}
+            placeholder="Pourquoi la tâche est-elle fermée ? Il rejoindra le suivi."
+            className="min-w-0 resize-y rounded-md border border-border-strong bg-surface-2 px-2.5 py-1.5 text-sm text-fg"
+          />
+        </label>
+      ) : null}
+
       {/* L'échéance (date + heure) occupe deux colonnes : un champ date a une largeur minimale. */}
       <div className="grid items-start gap-3 sm:grid-cols-4">
-        <label className="grid gap-1 text-xs font-medium text-fg-2">
+        <label className="grid min-w-0 gap-1 text-xs font-medium text-fg-2">
           Priorité
           <select
             value={priority}
             onChange={(e) => setPriority(e.target.value as TaskPriority)}
-            className="h-9 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
+            className="h-9 w-full min-w-0 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
           >
             {TASK_PRIORITIES.map((p) => (
               <option key={p} value={p}>
@@ -253,12 +273,12 @@ function TaskDialogBody({
           </select>
         </label>
 
-        <label className="grid gap-1 text-xs font-medium text-fg-2">
+        <label className="grid min-w-0 gap-1 text-xs font-medium text-fg-2">
           Importance
           <select
             value={importance}
             onChange={(e) => setImportance(Number(e.target.value) as 1 | 2 | 3)}
-            className="h-9 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
+            className="h-9 w-full min-w-0 rounded-md border border-border-strong bg-surface-2 px-2.5 text-sm text-fg"
           >
             <option value={1}>1 — {t.tasks.importance[1]}</option>
             <option value={2}>2 — {t.tasks.importance[2]}</option>
@@ -327,7 +347,7 @@ function TaskDialogBody({
         </div>
       </div>
 
-      <label className="grid gap-1 text-xs font-medium text-fg-2">
+      <label className="grid min-w-0 gap-1 text-xs font-medium text-fg-2">
         En attente de (optionnel)
         <input
           value={waitingOn}
@@ -337,7 +357,7 @@ function TaskDialogBody({
         />
       </label>
 
-      <label className="grid gap-1 text-xs font-medium text-fg-2">
+      <label className="grid min-w-0 gap-1 text-xs font-medium text-fg-2">
         Précisions / contexte
         <textarea
           rows={3}
@@ -449,6 +469,12 @@ function TaskDialogBody({
               Ajouter
             </Button>
           </div>
+        </div>
+      ) : null}
+
+      {task ? (
+        <div className="rounded-lg border border-border bg-surface-2 p-3">
+          <TaskComments taskId={task.id} />
         </div>
       ) : null}
 

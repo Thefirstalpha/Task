@@ -26,7 +26,13 @@ import {
 } from '../scheduled-reminders'
 import { UUID_PATTERN } from '../uuid'
 import { WORK_CONTEXT_MAX_CHARS } from '../work-context'
-import { EVENT_TYPES, PROJECT_STATUSES, TASK_COLUMN_STATUSES, TASK_PRIORITIES } from './model'
+import {
+  EVENT_TYPES,
+  PROJECT_STATUSES,
+  TASK_COLUMN_STATUSES,
+  TASK_COMMENT_MAX_CHARS,
+  TASK_PRIORITIES,
+} from './model'
 
 const idSchema = z.string().regex(UUID_PATTERN)
 const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/)
@@ -180,6 +186,8 @@ export const WORKSPACE_INPUTS = {
     waitingOn: optionalText(120).optional(),
     position: z.number().int().min(0).max(1_000_000).optional(),
     topicIds: z.array(idSchema).max(30).optional(),
+    /** Motif de fermeture, accepté seulement quand la mise à jour passe la tâche à `done`. */
+    closingComment: optionalText(TASK_COMMENT_MAX_CHARS).optional(),
   }),
   taskDelete: z.strictObject({
     id: idSchema,
@@ -193,6 +201,16 @@ export const WORKSPACE_INPUTS = {
     done: z.boolean(),
   }),
   taskChecklistDelete: z.strictObject({
+    id: idSchema,
+  }),
+  taskCommentsList: z.strictObject({
+    taskId: idSchema,
+  }),
+  taskCommentAdd: z.strictObject({
+    taskId: idSchema,
+    body: shortText(TASK_COMMENT_MAX_CHARS),
+  }),
+  taskCommentDelete: z.strictObject({
     id: idSchema,
   }),
 

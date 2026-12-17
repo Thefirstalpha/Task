@@ -49,12 +49,13 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 
 ## E. Planification & tâches (façon Teams / Planner)
 
-| ID  | Fonctionnalité                                                                                                 | Origine     | Jalon cible | Statut |
-| --- | -------------------------------------------------------------------------------------------------------------- | ----------- | ----------- | ------ |
-| E01 | Vue **Kanban** par colonnes/statuts, avec tri par priorité, date d'échéance, importance, projet                | Besoin      | M3          | ✅     |
-| E02 | **Vue liste globale** regroupant toutes les tâches (projets + tâches transverses autonomes)                    | Besoin      | M3          | ✅     |
-| E03 | Propriétés d'une tâche : titre, description, projet (optionnel), axes transverses, priorité, échéance, origine | Besoin      | M3          | ✅     |
-| E04 | Sous-tâches / checklist dans une tâche                                                                         | Proposition | M3          | ✅     |
+| ID  | Fonctionnalité                                                                                                      | Origine     | Jalon cible | Statut |
+| --- | ------------------------------------------------------------------------------------------------------------------- | ----------- | ----------- | ------ |
+| E01 | Vue **Kanban** par colonnes/statuts, avec tri par priorité, date d'échéance, importance, projet                     | Besoin      | M3          | ✅     |
+| E02 | **Vue liste globale** regroupant toutes les tâches (projets + tâches transverses autonomes)                         | Besoin      | M3          | ✅     |
+| E03 | Propriétés d'une tâche : titre, description, projet (optionnel), axes transverses, priorité, échéance, origine      | Besoin      | M3          | ✅     |
+| E04 | Sous-tâches / checklist dans une tâche                                                                              | Proposition | M3          | ✅     |
+| E05 | Suivi d'une tâche par commentaires datés, et motif de fermeture optionnel — [ADR-035](../architecture/decisions.md) | Besoin      | M6+         | ✅     |
 
 ## F. Ingestion universelle & moteur IA
 

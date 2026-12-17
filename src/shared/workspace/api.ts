@@ -24,6 +24,7 @@ import type {
   SearchResultItem,
   SourceItemSummary,
   SourceLinkedEvent,
+  TaskComment,
   TaskReminderState,
   TaskSummary,
   TransverseCrossView,
@@ -52,6 +53,9 @@ export interface WorkspaceOutputs {
   taskChecklistAdd: { id: string }
   taskChecklistToggle: null
   taskChecklistDelete: null
+  taskCommentsList: TaskComment[]
+  taskCommentAdd: { id: string }
+  taskCommentDelete: null
   notesList: NoteSummary[]
   noteGet: NoteSummary
   noteCreate: { id: string }
@@ -154,6 +158,9 @@ export const WORKSPACE_METHODS = [
   'taskChecklistAdd',
   'taskChecklistToggle',
   'taskChecklistDelete',
+  'taskCommentsList',
+  'taskCommentAdd',
+  'taskCommentDelete',
   'notesList',
   'noteGet',
   'noteCreate',
@@ -228,6 +235,7 @@ export const WORKSPACE_QUERIES: ReadonlySet<WorkspaceMethod> = new Set<Workspace
   'topicsList',
   'topicCrossView',
   'tasksList',
+  'taskCommentsList',
   'notesList',
   'noteGet',
   'projectEventsList',

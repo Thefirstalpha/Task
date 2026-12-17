@@ -202,6 +202,10 @@ export function updateTask(db: Db, input: WorkspaceInputs['taskUpdate']): Worksp
     const effectiveDate = input.dueDate !== undefined ? input.dueDate : existing.due_date
     if (!effectiveDate) return fail('invalid-reference')
   }
+  // Un motif de fermeture n'a de sens que si cette mise à jour ferme la tâche (ADR-035).
+  const closingComment = input.closingComment ?? ''
+  const closes = input.columnStatus === 'done' && existing.column_status !== 'done'
+  if (closingComment !== '' && !closes) return fail('invalid-reference')
 
   const now = nowIso()
   const sets: string[] = ['updated_at = ?']
@@ -262,6 +266,11 @@ export function updateTask(db: Db, input: WorkspaceInputs['taskUpdate']): Worksp
   try {
     db.transaction(() => {
       db.prepare(`UPDATE task SET ${sets.join(', ')} WHERE id = ?`).run(...params)
+      if (closingComment !== '') {
+        db.prepare(
+          "INSERT INTO task_comment (id, task_id, kind, body, created_at) VALUES (?, ?, 'closing', ?, ?)",
+        ).run(uuidv7(), input.id, closingComment, now)
+      }
       if (input.topicIds !== undefined) {
         replaceTopicLinks(db, 'task_transverse', input.id, input.topicIds)
       }
