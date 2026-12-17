@@ -368,3 +368,14 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - `persist-credentials: false` : le jeton est passé en en-tête HTTP le temps d'une commande `git -c http.<serveur>/.extraheader=…` ; l'étape de compilation ne reçoit que `WIN_CSC_LINK` / `WIN_CSC_KEY_PASSWORD` ; elle ne reçoit plus `GH_TOKEN`, inutile avec `--publish never`.
   - Actions tierces épinglées par SHA de commit, avec le tag en commentaire.
 - **Conséquences** : une release qui échoue avant le push ne laisse aucune trace sur `main` ; il suffit de relancer le workflow. Les SHA doivent être mis à jour à la main (ou par Dependabot) pour suivre les nouvelles versions des actions.
+
+## ADR-037 — Fuses Electron activés sur l'application empaquetée
+
+- **Statut** : acceptée (2026-12-17).
+- **Contexte** : les fuses Electron étaient à leur valeur par défaut. Le binaire installé (installation par utilisateur, dans un dossier modifiable par l'utilisateur) pouvait être relancé comme un Node.js générique avec `ELECTRON_RUN_AS_NODE`, recevoir du code par `NODE_OPTIONS` ou `--inspect`, ou charger un `app.asar` modifié : un logiciel malveillant pouvait s'y installer durablement, ou se servir du binaire signé pour masquer son activité.
+- **Décision** : bloc `electronFuses` dans `electron-builder.yml`, appliqué au moment de l'empaquetage :
+  - `runAsNode`, `enableNodeOptionsEnvironmentVariable` et `enableNodeCliInspectArguments` désactivés ;
+  - `onlyLoadAppFromAsar` et `enableEmbeddedAsarIntegrityValidation` activés : le code ne se charge que depuis `app.asar`, dont l'empreinte est embarquée dans l'exécutable (`asarUnpack` reste permis pour le module natif SQLCipher) ;
+  - `enableCookieEncryption` activé, `grantFileProtocolExtraPrivileges` désactivé (l'application sert son interface par `app://`, jamais par `file://`).
+- **Vérification** : build `--dir` empaqueté, fuses relus avec `@electron/fuses read`, puis démarrage sur un profil temporaire (base SQLCipher ouverte, coffre prêt).
+- **Conséquences** : un `app.asar` modifié après l'installation empêche le démarrage ; toute modification doit passer par un nouvel installeur. Le développement (`npm run dev`) et les tests E2E, qui lancent Electron sans empaquetage, ne sont pas concernés. `utilityProcess` (services de données et de parsing) ne dépend pas de `RunAsNode`.

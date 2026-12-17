@@ -93,5 +93,8 @@
   "dependencies": {
     "better-sqlite3-multiple-ciphers": "13.2.0",
     "electron-updater": "6.8.11"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2"
   }
 }

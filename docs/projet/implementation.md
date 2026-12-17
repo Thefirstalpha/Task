@@ -20,12 +20,12 @@ Le build `electron-vite` produit cinq points d'entrée distincts :
 
 ## 2. Sécurité & stockage local
 
-- **Isolation Electron** : `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, protocole privé `app://`, CSP stricte (`src/main/security/csp.ts`), durcissement des URL et chemins (`src/main/security/url.ts`, `paths.ts`).
+- **Isolation Electron** : `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, protocole privé `app://`, CSP stricte (`src/main/security/csp.ts`), durcissement des URL et chemins (`src/main/security/url.ts`, `paths.ts`). Fuses Electron verrouillés à l'empaquetage (`electronFuses`, `electron-builder.yml` : pas de `RunAsNode` ni `NODE_OPTIONS`/`--inspect`, code chargé seulement depuis `app.asar` dont l'intégrité est vérifiée) — [ADR-037](../architecture/decisions.md).
 - **Base de données chiffrée** : SQLite chiffré par SQLCipher (`better-sqlite3-multiple-ciphers`), clé générée et chiffrée par la session Windows via `safeStorage` / DPAPI (`src/main/vault/vault-manager.ts`, `secure-storage.ts`).
 - **Recherche plein texte** : index FTS5 côté `data-service` (`src/data/workspace/search.ts`) accessible depuis la palette de commandes (`Ctrl+K`).
 - **Journaux expurgés** : masquage des tokens et clés API dans les logs (`src/main/logger/redact.ts`).
 - **Journal de diagnostic** ([ADR-033](../architecture/decisions.md)) : chaque appel IA trace fournisseur, modèle, tailles, durée, tokens et motif d'arrêt, avec un avertissement si la réponse est tronquée (`src/main/ai/client.ts`). Tout échec IA est journalisé avec l'opération, le motif et le détail, et une sortie rejetée indique pourquoi : JSON illisible, ou chemins des champs non conformes (`src/main/ai/service.ts`). Les couches IPC (`src/main/ipc/handle.ts`) et service de données (`src/data/server.ts`) tracent les entrées rejetées (chemins et règles via `src/shared/zod-issues.ts`), les résultats en échec, les appels lents et les refus.
-- **Chaîne d'approvisionnement** : politique `.npmrc` stricte (`min-release-age=7`, `strict-allow-scripts=true`, `allow-git=none`, `allow-remote=none`, `engine-strict=true`).
+- **Chaîne d'approvisionnement** : politique `.npmrc` stricte (`min-release-age=7`, `strict-allow-scripts=true`, `allow-git=none`, `allow-remote=none`, `engine-strict=true`) ; dépendances transitives vulnérables forcées par `overrides` (`cross-spawn` 7.1.2) ; audit npm en CI bloquant sur « high » pour les dépendances d'exécution et sur « critical » pour l'ensemble.
 
 ---
 
@@ -90,7 +90,7 @@ Le build `electron-vite` produit cinq points d'entrée distincts :
 
 ## 4. Qualité, tests et automatisation
 
-- **Vérification complète (`npm run check`)** : vérification TypeScript (`node`, `web`, `tests`), ESLint, Prettier et Vitest (31 fichiers de test, 77 tests unitaires/composants).
+- **Vérification complète (`npm run check`)** : vérification TypeScript (`node`, `web`, `tests`), ESLint, Prettier et Vitest (tests unitaires et de composants, projets `node` et `renderer`).
 - **Hook Git `pre-commit`** : [`.githooks/pre-commit`](../../.githooks/pre-commit) exécute `npm run check` localement avant chaque commit (activable via `npm run hooks:install`).
 - **Tests E2E** : Playwright (`tests/e2e/app.spec.ts`) sur le build de production (`npm run test:e2e`).
 - **Budgets de bundle** : contrôle automatisé via `npm run size` (`scripts/check-bundle-size.mjs`).

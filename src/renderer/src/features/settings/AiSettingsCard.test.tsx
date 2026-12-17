@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_SETTINGS } from '@shared/settings'
 import { createFakeTaskApi } from '../../test/fake-api'
+import { useSettingsStore } from '../../stores/settings'
 import { AiSettingsCard } from './AiSettingsCard'
 
 function renderWithQuery(ui: React.ReactNode) {
@@ -12,6 +14,7 @@ function renderWithQuery(ui: React.ReactNode) {
 describe('AiSettingsCard', () => {
   afterEach(() => {
     Reflect.deleteProperty(window, 'task')
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } })
     vi.restoreAllMocks()
   })
 
@@ -61,5 +64,19 @@ describe('AiSettingsCard', () => {
     await waitFor(() => {
       expect(testConnection).toHaveBeenCalled()
     })
+  })
+
+  it('indique si les images sont transmises selon le réglage « Analyse des images »', async () => {
+    const { api } = createFakeTaskApi()
+    Object.defineProperty(window, 'task', { value: api, configurable: true })
+
+    const { unmount } = renderWithQuery(<AiSettingsCard />)
+    expect(await screen.findByText(/Les images ne sont pas envoyées/)).toBeInTheDocument()
+    unmount()
+
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, aiImageAnalysis: true } })
+    renderWithQuery(<AiSettingsCard />)
+    expect(await screen.findByText(/Les images jointes sont aussi envoyées/)).toBeInTheDocument()
+    expect(screen.queryByText(/Les images ne sont pas envoyées/)).not.toBeInTheDocument()
   })
 })

@@ -119,10 +119,10 @@ Les conventions de contribution, l'architecture et les décisions sont dans `doc
 
 ## Qualité et sécurité
 
-- **Vérifications automatiques** : types stricts, lint, formatage, tests unitaires et de bout en bout, budgets de poids du bundle — tout passe par `npm run check` avant chaque commit.
+- **Vérifications automatiques** : types stricts, lint, formatage et tests unitaires passent par `npm run check` (lancé avant chaque commit par le hook `pre-commit`) ; les tests de bout en bout (`npm run test:e2e`) et les budgets de poids du bundle (`npm run size`) se lancent à part.
 - **Chaîne d'approvisionnement** : `.npmrc` avec délai minimal de publication (7 jours), scripts d'installation bloqués par défaut, aucune dépendance Git ou distante, versions exactes.
-- **Sécurité Electron** : `sandbox`, `contextIsolation`, pas de `nodeIntegration`, CSP stricte, protocole privé `app://`, aucun `innerHTML` sur du contenu externe, liens ouverts dans le navigateur système uniquement sur clic et en HTTPS.
-- **Données** : base SQLCipher chiffrée ; les clés et jetons IA sont chiffrés par `safeStorage` ; seuls les compteurs de consommation IA sont conservés, jamais les prompts ni les réponses.
+- **Sécurité Electron** : `sandbox`, `contextIsolation`, pas de `nodeIntegration`, CSP stricte, protocole privé `app://`, fuses Electron verrouillés (pas de `RunAsNode`, intégrité de `app.asar` vérifiée), aucun `innerHTML` sur du contenu externe, liens ouverts dans le navigateur système uniquement sur clic et en HTTPS.
+- **Données** : base SQLCipher chiffrée ; les clés et jetons IA sont chiffrés par `safeStorage` ; le journal de consommation IA ne conserve que des compteurs, jamais les prompts ni les réponses. Les copies locales des pièces jointes ne sont pas encore chiffrées (voir [pistes d'amélioration](docs/projet/ameliorations.md)).
 
 Le détail est dans [docs/architecture/securite.md](docs/architecture/securite.md).
 

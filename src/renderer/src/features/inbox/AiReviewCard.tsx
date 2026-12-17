@@ -18,6 +18,7 @@ import { useT } from '../../i18n'
 import { getApi } from '../../lib/api'
 import { useAiConfig } from '../../lib/ai'
 import { cx } from '../../lib/cx'
+import { useSettingsStore } from '../../stores/settings'
 import {
   queryClient,
   useWorkspaceMutation,
@@ -41,6 +42,7 @@ interface AiAnalysisPanelProps {
  */
 export function AiAnalysisPanel({ source, projects, topics, onCommitted }: AiAnalysisPanelProps) {
   const t = useT()
+  const imagesEnabled = useSettingsStore((state) => state.settings.aiImageAnalysis)
   const config = useAiConfig()
   const reanalysis = source.status === 'processed'
   const analysisQuery = useWorkspaceQuery('sourceAnalysisGet', { sourceId: source.id })
@@ -98,7 +100,7 @@ export function AiAnalysisPanel({ source, projects, topics, onCommitted }: AiAna
         </Button>
       }
     >
-      <p className="mb-3 text-xs text-muted">{t.ai.transmitted}</p>
+      <p className="mb-3 text-xs text-muted">{t.ai.transmitted(imagesEnabled)}</p>
       {reanalysis ? (
         <div className="mb-3 rounded-md border border-border bg-surface-2 p-2.5 text-xs text-fg-2">
           <p>

@@ -5,8 +5,12 @@ export const fr = {
     encryptedSession: 'Base SQLCipher · Session Windows',
   },
   ai: {
-    transmitted:
-      'Lors d’une analyse, Task transmet au fournisseur configuré : le texte de la source (et des pièces jointes lisibles), les noms, codes et alias des projets actifs, les titres des tâches ouvertes, les noms des axes transverses et votre contexte de travail (page « Mon contexte ») s’il est renseigné. Les images ne sont pas envoyées. Rien n’est appliqué sans votre validation.',
+    transmitted: (imagesEnabled: boolean) =>
+      `Lors d’une analyse, Task transmet au fournisseur configuré : le texte de la source (et des pièces jointes lisibles), les noms, codes et alias des projets actifs, les titres des tâches ouvertes, les noms des axes transverses et votre contexte de travail (page « Mon contexte ») s’il est renseigné. ${
+        imagesEnabled
+          ? 'Les images jointes sont aussi envoyées (4 au plus), car « Analyse des images par l’IA » est activé dans les réglages.'
+          : 'Les images ne sont pas envoyées (« Analyse des images par l’IA » est désactivé dans les réglages).'
+      } Rien n’est appliqué sans votre validation.`,
     status: {
       ready: 'IA prête',
       pending: 'IA à configurer',

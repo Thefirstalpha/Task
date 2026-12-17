@@ -9,6 +9,17 @@ files:
   - package.json
 asarUnpack:
   - '**/node_modules/better-sqlite3-multiple-ciphers/**'
+# Fuses Electron (ADR-037) : le binaire signé ne peut plus servir de Node.js générique
+# (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect) ni charger un code hors de app.asar,
+# et app.asar est vérifié par son empreinte embarquée au démarrage.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  enableCookieEncryption: true
+  grantFileProtocolExtraPrivileges: false
 win:
   icon: build/icon.png
   target:

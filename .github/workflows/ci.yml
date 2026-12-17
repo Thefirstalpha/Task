@@ -69,7 +69,12 @@ jobs:
       - name: Audit npm (dépendances runtime)
         run: npm audit --omit=dev --audit-level=high
 
-      - name: Audit npm complet (informatif jusqu'au 5 déc. 2026)
+      - name: Audit npm complet (bloquant sur « critical »)
+        run: npm audit --audit-level=critical
+
+      # Informatif : `tar` < 8 (outil de build, via node-gyp et app-builder-lib) n'a pas de
+      # correctif 7.x et `tar` 8 casse node-gyp 12. Voir docs/projet/ameliorations.md.
+      - name: Audit npm complet (informatif sur « high »)
         continue-on-error: true
         run: npm audit --audit-level=high
 

@@ -20,6 +20,7 @@
    - Le HTML issu d'Outlook ou de Teams est converti/nettoyé côté main/worker (suppression scripts, styles dangereux, pixels de suivi externes) avant toute persistence ou affichage.
    - Les PDF et images sont analysés dans le processus isolé avec limites de taille.
 5. **Liens externes** : aucune navigation de la fenêtre hors des origines de l'application (`will-navigate` / `will-redirect` bloqués) ni nouvelle fenêtre (`setWindowOpenHandler` → `deny`, liste blanche `EXTERNAL_LINK_HOSTS`). Un lien de contenu Markdown (`[libellé](url)`, `<url>`, URL nue) n'est ouvert dans le navigateur système que sur **clic explicite** de l'utilisateur, via `app.openExternal`, et seulement s'il est **HTTPS sans identifiants intégrés** (`isOpenableLinkUrl`, vérifié côté renderer et côté `main`) ; l'URL complète est affichée au survol. Les autres schémas (`http:`, `file:`, `javascript:`…) restent du texte non cliquable ([ADR-016](decisions.md)).
+6. **Fuses Electron** (`electronFuses` dans [`electron-builder.yml`](../../electron-builder.yml)) : dans l'application installée, le binaire ne peut plus servir de Node.js générique (`RunAsNode`, `NODE_OPTIONS` et `--inspect` désactivés), ne charge le code que depuis `app.asar`, dont l'empreinte embarquée est vérifiée au démarrage, chiffre ses cookies et n'accorde aucun privilège au protocole `file://` — [ADR-037](decisions.md).
 
 ## Chiffrement lié à la session Windows (M1)
 
@@ -44,11 +45,12 @@ Task prend en charge deux modes d'authentification pour l'IA d'entreprise config
 ## Copies locales des pièces jointes
 
 - Les fichiers, PDF, `.msg`/`.eml` et images conservés localement ([ADR-011](decisions.md#adr-011--conservation-locale-dune-copie-des-fichiers-pdf-et-images-déposés)) sont écrits uniquement par le process `main` dans `%APPDATA%/Task/attachments/` sous un nom dérivé de leur empreinte SHA-256 (aucun chemin utilisateur brut ni traversée de répertoire), et ne sont jamais exécutés automatiquement.
+- **Limites actuelles** (à corriger, voir [pistes d'amélioration](../projet/ameliorations.md)) : ces copies sont stockées **en clair** (droits `0600`), hors de la base chiffrée ; elles ne sont pas supprimées avec leur source, et la sauvegarde de la base ne les inclut pas.
 
 ## Journaux & chaîne d'approvisionnement
 
 - **Journaux locaux expurgés** : rotation automatique ; jamais de contenu d'e-mail, de texte de note, de token ou de sortie `apiKeyHelper` dans les fichiers de log.
-- **Chaîne d'approvisionnement npm** : fichier [`.npmrc`](../../.npmrc) strict (`npm >= 12`, `strict-allow-scripts=true`, `min-release-age=7`, `allow-git=none`, `allow-remote=none`, `save-exact=true`).
+- **Chaîne d'approvisionnement npm** : fichier [`.npmrc`](../../.npmrc) strict (`npm >= 12`, `strict-allow-scripts=true`, `min-release-age=7`, `allow-git=none`, `allow-remote=none`, `save-exact=true`). Les dépendances transitives vulnérables sans correctif amont sont forcées par `overrides` dans `package.json` (`cross-spawn` 7.1.2). En CI, l'audit des dépendances d'exécution bloque dès « high » et l'audit complet dès « critical » ; `tar` < 8 (outil de build via `node-gyp`, sans correctif 7.x, et `tar` 8 incompatible avec `node-gyp` 12) reste signalé en informatif.
 - **Chaîne d'approvisionnement CI (release)** : dans `.github/workflows/release.yml`, les actions tierces sont épinglées par SHA de commit ; le `GITHUB_TOKEN` (en écriture) n'est pas conservé dans `.git/config` (`persist-credentials: false`) et n'est passé qu'aux commandes `git fetch` / `git push` et à `gh release create` ; l'étape de compilation ne reçoit que les secrets de signature — [ADR-036](decisions.md).
 
 ## Rappels de tâches et détection de partage Teams (lot 2)
@@ -62,7 +64,7 @@ Task prend en charge deux modes d'authentification pour l'IA d'entreprise config
 
 - Une image jointe quitte la machine **uniquement** si « Analyse des images par l’IA » est activé dans les réglages **et** si l'utilisateur lance une analyse de cette source. Le réglage est désactivé par défaut et son texte le dit explicitement.
 - Limites : au plus 4 images par analyse, chacune au plus 5 Mio (au-delà l'API fournisseur la refuse) ; les images ignorées restent locales et sont signalées.
-- Les octets sont lus depuis le stockage local chiffré de l'application, jamais depuis un chemin fourni par le renderer.
+- Les octets sont lus depuis le dossier local des pièces jointes de l'application (non chiffré à ce jour, voir « Copies locales des pièces jointes »), jamais depuis un chemin fourni par le renderer.
 
 ## Reformatage de note (envoi au fournisseur)
 

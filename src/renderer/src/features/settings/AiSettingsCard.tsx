@@ -16,6 +16,7 @@ import { Switch } from '../../components/ui/Switch'
 import { useT } from '../../i18n'
 import { getApi } from '../../lib/api'
 import { notifyAiConfigChanged, useAiConfig } from '../../lib/ai'
+import { useSettingsStore } from '../../stores/settings'
 
 export function AiSettingsCard() {
   const t = useT()
@@ -43,6 +44,7 @@ const AUTH_LABELS: Record<AiAuthMode, string> = {
 
 function AiSettingsForm({ config }: { config: AiConfigView }) {
   const t = useT()
+  const imagesEnabled = useSettingsStore((state) => state.settings.aiImageAnalysis)
   const [enabled, setEnabled] = useState(config.enabled)
   const [provider, setProvider] = useState<AiProvider>(config.provider)
   const [baseUrl, setBaseUrl] = useState(config.baseUrl)
@@ -137,7 +139,7 @@ function AiSettingsForm({ config }: { config: AiConfigView }) {
       }}
     >
       <p className="rounded-lg border border-border bg-surface-2 p-3 text-xs text-fg-2">
-        {t.ai.transmitted}
+        {t.ai.transmitted(imagesEnabled)}
       </p>
 
       <Switch

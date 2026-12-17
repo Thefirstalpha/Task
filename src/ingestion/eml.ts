@@ -104,7 +104,9 @@ export function parseEmailDateToIso(raw: string | undefined): string {
     if (isValidIsoDate(trimmed)) return trimmed
     const parsed = Date.parse(trimmed)
     if (Number.isFinite(parsed)) {
-      const iso = new Date(parsed).toISOString().slice(0, 10)
+      // Date calendaire de l'utilisateur (fuseau local), pas celle d'UTC : un e-mail reçu
+      // à 00 h 30 heure de Paris ne doit pas être daté de la veille.
+      const iso = todayIsoDate(new Date(parsed))
       if (isValidIsoDate(iso)) return iso
     }
   }

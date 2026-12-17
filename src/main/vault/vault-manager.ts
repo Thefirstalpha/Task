@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { BrowserWindow, dialog } from 'electron'
+import { todayIsoDate } from '@shared/dates'
 import type { IngestionStageOutcome } from '@shared/ingestion/model'
 import type { BackupOutcome, ExportOutcome, VaultStatus } from '@shared/ipc'
 import type { WorkspaceInput, WorkspaceMethod, WorkspaceOutput } from '@shared/workspace/api'
@@ -122,7 +123,7 @@ export class VaultManager {
     const owner = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
     const options = {
       title: 'Exporter toutes les données (JSON)',
-      defaultPath: `task-export-${new Date().toISOString().slice(0, 10)}.json`,
+      defaultPath: `task-export-${todayIsoDate()}.json`,
       filters: [{ name: 'JSON', extensions: ['json'] }],
     }
     const { canceled, filePath } = owner
@@ -146,7 +147,7 @@ export class VaultManager {
     const owner = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
     const options = {
       title: 'Exporter les projets, notes et tâches (Markdown)',
-      defaultPath: `task-export-${new Date().toISOString().slice(0, 10)}.md`,
+      defaultPath: `task-export-${todayIsoDate()}.md`,
       filters: [{ name: 'Markdown', extensions: ['md'] }],
     }
     const { canceled, filePath } = owner
@@ -164,7 +165,7 @@ export class VaultManager {
     const owner = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
     const options = {
       title: 'Sauvegarder la base chiffrée',
-      defaultPath: `task-backup-${new Date().toISOString().slice(0, 10)}.sqlite`,
+      defaultPath: `task-backup-${todayIsoDate()}.sqlite`,
       filters: [{ name: 'Base SQLCipher', extensions: ['sqlite'] }],
     }
     const { canceled, filePath } = owner

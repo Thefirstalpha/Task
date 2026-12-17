@@ -18,13 +18,13 @@ Référentiel des fonctionnalités de **Task**. Chaque ligne possède un identif
 
 ## B. Socle local, sécurité & chiffrement Windows
 
-| ID  | Fonctionnalité                                                                                                                                | Origine | Jalon cible | Statut |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ------ |
-| B01 | Isolation Electron stricte (`sandbox`, `contextIsolation`, protocole privé `app://`, CSP)                                                     | Socle   | M0          | ✅     |
-| B02 | Base SQLite chiffrée (SQLCipher) déverrouillée automatiquement via session Windows (`safeStorage`)                                            | Besoin  | M1          | ✅     |
-| B03 | Sauvegardes locales et export complet (JSON / Markdown)                                                                                       | Socle   | M1          | ✅     |
-| B04 | Assainissement strict des contenus HTML (Outlook, Teams) et isolation des parseurs PDF/documents                                              | Socle   | M4          | ✅     |
-| B05 | Politique stricte chaîne d'approvisionnement (`.npmrc`, `allowScripts`, délai 7 j), logs expurgés et journal de diagnostic (IA, IPC, données) | Besoin  | M0          | ✅     |
+| ID  | Fonctionnalité                                                                                                                                         | Origine | Jalon cible | Statut |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | ----------- | ------ |
+| B01 | Isolation Electron stricte (`sandbox`, `contextIsolation`, protocole privé `app://`, CSP, fuses verrouillés — [ADR-037](../architecture/decisions.md)) | Socle   | M0          | ✅     |
+| B02 | Base SQLite chiffrée (SQLCipher) déverrouillée automatiquement via session Windows (`safeStorage`)                                                     | Besoin  | M1          | ✅     |
+| B03 | Sauvegardes locales et export complet (JSON / Markdown)                                                                                                | Socle   | M1          | ✅     |
+| B04 | Assainissement strict des contenus HTML (Outlook, Teams) et isolation des parseurs PDF/documents                                                       | Socle   | M4          | ✅     |
+| B05 | Politique stricte chaîne d'approvisionnement (`.npmrc`, `allowScripts`, délai 7 j), logs expurgés et journal de diagnostic (IA, IPC, données)          | Besoin  | M0          | ✅     |
 
 ## C. Projets, transverses & historique
 
