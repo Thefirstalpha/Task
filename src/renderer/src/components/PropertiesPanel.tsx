@@ -1,5 +1,5 @@
 import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState, type KeyboardEvent } from 'react'
 import {
   formatPropertyValue,
   inferPropertyType,
@@ -203,9 +203,8 @@ function PropertyForm({
     if (!typeTouched) setType(inferPropertyType(next))
   }
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!canSubmit) return
+  const submit = async () => {
+    if (!canSubmit || set.isPending) return
     setError(null)
     try {
       await set.mutateAsync({ entityKind, entityId, key: key.trim(), type, value: normalized })
@@ -215,9 +214,19 @@ function PropertyForm({
     }
   }
 
+  // Pas de `<form>` : le panneau est aussi rendu dans le formulaire d'une tâche, et des
+  // formulaires imbriqués ne sont pas valides (le clic sur « Ajouter » ne faisait rien).
+  // Entrée valide la saisie sans déclencher la soumission implicite du formulaire parent.
+  const submitOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    void submit()
+  }
+
   return (
-    <form
-      onSubmit={(event) => void submit(event)}
+    <div
+      role="group"
+      aria-label="Nouvelle propriété"
       className="grid gap-2 rounded-md border border-border p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,8rem)_auto]"
     >
       <input
@@ -228,6 +237,7 @@ function PropertyForm({
         maxLength={80}
         placeholder="Ex. Mise en production"
         onChange={(event) => changeKey(event.target.value)}
+        onKeyDown={submitOnEnter}
       />
       <datalist id={listId}>
         {knownKeys.map((entry) => (
@@ -252,6 +262,7 @@ function PropertyForm({
           value={raw}
           placeholder={type === 'list' ? 'valeur 1, valeur 2' : ''}
           onChange={(event) => changeValue(event.target.value)}
+          onKeyDown={submitOnEnter}
         />
       )}
       <select
@@ -270,7 +281,11 @@ function PropertyForm({
         ))}
       </select>
       <div className="flex gap-1">
-        <Button type="submit" variant="primary" disabled={!canSubmit || set.isPending}>
+        <Button
+          variant="primary"
+          disabled={!canSubmit || set.isPending}
+          onClick={() => void submit()}
+        >
           Ajouter
         </Button>
         <Button variant="ghost" onClick={onDone}>
@@ -287,6 +302,6 @@ function PropertyForm({
           {error}
         </p>
       ) : null}
-    </form>
+    </div>
   )
 }

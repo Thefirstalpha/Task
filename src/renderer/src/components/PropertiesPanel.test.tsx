@@ -22,7 +22,7 @@ const property = (overrides: Partial<EntityProperty>): EntityProperty => ({
   ...overrides,
 })
 
-function setup(calls: Array<[string, unknown]>) {
+function setup(calls: Array<[string, unknown]>, onParentSubmit?: () => void) {
   const { api } = createFakeTaskApi({
     workspace: new Proxy(
       {},
@@ -58,7 +58,18 @@ function setup(calls: Array<[string, unknown]>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <PropertiesPanel entityKind="project" entityId={P1} />
+      {onParentSubmit ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            onParentSubmit()
+          }}
+        >
+          <PropertiesPanel entityKind="project" entityId={P1} />
+        </form>
+      ) : (
+        <PropertiesPanel entityKind="project" entityId={P1} />
+      )}
     </QueryClientProvider>,
   )
 }
@@ -103,5 +114,23 @@ describe('PropertiesPanel', () => {
         },
       ])
     })
+  })
+
+  it('ajoute une propriété depuis le formulaire d’une tâche sans soumettre ce dernier', async () => {
+    const calls: Array<[string, unknown]> = []
+    const parentSubmit = vi.fn()
+    setup(calls, parentSubmit)
+    await screen.findByText('Budget')
+    fireEvent.click(screen.getByRole('button', { name: /Propriété/ }))
+    fireEvent.change(screen.getByLabelText('Nom de la propriété'), {
+      target: { value: 'Responsable' },
+    })
+    const valueInput = screen.getByLabelText('Valeur de la propriété')
+    fireEvent.change(valueInput, { target: { value: 'Alice' } })
+    fireEvent.keyDown(valueInput, { key: 'Enter' })
+    await waitFor(() => {
+      expect(calls.some(([name]) => name === 'entityPropertySet')).toBe(true)
+    })
+    expect(parentSubmit).not.toHaveBeenCalled()
   })
 })
