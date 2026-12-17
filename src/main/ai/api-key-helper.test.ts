@@ -47,9 +47,17 @@ describe('apiKeyHelper', () => {
   it.skipIf(process.platform !== 'win32')(
     'exécute la commande dans PowerShell, borne la durée et rejette sortie vide ou échec',
     async () => {
-      await expect(runApiKeyHelper("Write-Output 'cle-de-test'")).resolves.toBe('cle-de-test')
-      await expect(runApiKeyHelper('exit 3')).rejects.toMatchObject({ kind: 'failed' })
-      await expect(runApiKeyHelper('$null')).rejects.toMatchObject({ kind: 'empty-output' })
+      // Le premier lancement de powershell.exe peut dépasser 10 s sur un runner CI Windows
+      // (démarrage à froid, analyse antivirus) : les cas qui doivent aboutir reçoivent un délai
+      // large, le bornage de la durée est vérifié à part avec un délai court.
+      const generous = { timeoutMs: 45_000 }
+      await expect(runApiKeyHelper("Write-Output 'cle-de-test'", generous)).resolves.toBe(
+        'cle-de-test',
+      )
+      await expect(runApiKeyHelper('exit 3', generous)).rejects.toMatchObject({ kind: 'failed' })
+      await expect(runApiKeyHelper('$null', generous)).rejects.toMatchObject({
+        kind: 'empty-output',
+      })
       await expect(
         runApiKeyHelper('Start-Sleep -Seconds 10', { timeoutMs: 500 }),
       ).rejects.toMatchObject({
@@ -57,7 +65,7 @@ describe('apiKeyHelper', () => {
       })
       await expect(runApiKeyHelper('   ')).rejects.toBeInstanceOf(ApiKeyHelperError)
     },
-    30_000,
+    120_000,
   )
 })
 
