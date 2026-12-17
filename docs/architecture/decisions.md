@@ -345,3 +345,14 @@ Chaque décision structurante est consignée ici avec son contexte, le choix ret
   - **Actions hors périmètre** : elles ne sont pas proposées comme tâches, au plus mentionnées dans le résumé ou la réponse ; seule une demande explicite de l'utilisateur (dans la bulle) lève la règle. C'est le choix de l'utilisateur, plutôt qu'une proposition marquée « hors périmètre ».
   - Transparence : la page indique ce qui est transmis, à quelles fonctions et à quel destinataire (hôte et modèle), ou que rien ne part quand l'IA est désactivée ; les textes des réglages IA et rappels le mentionnent.
 - **Conséquences** : les propositions s'alignent sur le poste décrit. En contrepartie, une tâche réellement attendue de l'utilisateur mais mal couverte par sa description peut ne pas être proposée : la qualité du tri dépend de la précision du périmètre. Chaque appel IA lit une ligne de plus dans la base. Le document ne figure pas dans l'export JSON/Markdown (qui ne couvre ni la documentation ni les sources) ; il est inclus dans la sauvegarde chiffrée de la base.
+
+## ADR-036 — Pipeline de release : tag après le build, jeton limité, actions épinglées
+
+- **Statut** : acceptée (2026-12-17).
+- **Contexte** : le workflow de release poussait le commit de version et le tag sur `main` avant de compiler et de scanner l'installeur. Un échec du build ou de Trivy laissait un tag sans GitHub Release ; le run suivant repartait de ce tag, ne trouvait aucun commit à publier, et la version était perdue sans intervention manuelle. Par ailleurs, `actions/checkout` conservait le jeton en écriture dans `.git/config`, lisible par toutes les étapes suivantes (y compris des actions tierces), et ces actions étaient référencées par des tags déplaçables, dans un job qui a accès au certificat de signature.
+- **Décision** :
+  - Ordre : vérifications → calcul de la version (fichiers modifiés en local) → `npm run dist:win` → scan Trivy → commit, tag et push → GitHub Release (`--verify-tag`).
+  - Juste avant le push, le workflow revérifie que `main` n'a pas avancé pendant le build ; sinon il ne publie rien (avertissement) et le run suivant, en file via `concurrency`, publie la version en incluant le nouveau commit.
+  - `persist-credentials: false` : le jeton est passé en en-tête HTTP le temps d'une commande `git -c http.<serveur>/.extraheader=…` ; l'étape de compilation ne reçoit que `WIN_CSC_LINK` / `WIN_CSC_KEY_PASSWORD` ; elle ne reçoit plus `GH_TOKEN`, inutile avec `--publish never`.
+  - Actions tierces épinglées par SHA de commit, avec le tag en commentaire.
+- **Conséquences** : une release qui échoue avant le push ne laisse aucune trace sur `main` ; il suffit de relancer le workflow. Les SHA doivent être mis à jour à la main (ou par Dependabot) pour suivre les nouvelles versions des actions.

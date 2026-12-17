@@ -49,6 +49,7 @@ Task prend en charge deux modes d'authentification pour l'IA d'entreprise config
 
 - **Journaux locaux expurgés** : rotation automatique ; jamais de contenu d'e-mail, de texte de note, de token ou de sortie `apiKeyHelper` dans les fichiers de log.
 - **Chaîne d'approvisionnement npm** : fichier [`.npmrc`](../../.npmrc) strict (`npm >= 12`, `strict-allow-scripts=true`, `min-release-age=7`, `allow-git=none`, `allow-remote=none`, `save-exact=true`).
+- **Chaîne d'approvisionnement CI (release)** : dans `.github/workflows/release.yml`, les actions tierces sont épinglées par SHA de commit ; le `GITHUB_TOKEN` (en écriture) n'est pas conservé dans `.git/config` (`persist-credentials: false`) et n'est passé qu'aux commandes `git fetch` / `git push` et à `gh release create` ; l'étape de compilation ne reçoit que les secrets de signature — [ADR-036](decisions.md).
 
 ## Rappels de tâches et détection de partage Teams (lot 2)
 
